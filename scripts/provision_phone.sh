@@ -42,7 +42,9 @@ if adb shell pm path com.whatsapp >/dev/null 2>&1; then
   echo "==> 2b. WhatsApp ya está instalado."
 elif [ -f "$WHATSAPP_APK" ]; then
   APKSIGNER="$(ls -d "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$(brew --prefix 2>/dev/null || echo /opt/homebrew)/share/android-commandlinetools}}"/build-tools/*/apksigner 2>/dev/null | tail -1)"
-  if [ -n "$APKSIGNER" ] && ! "$APKSIGNER" verify --print-certs "$WHATSAPP_APK" 2>/dev/null \
+  if [ -z "$APKSIGNER" ]; then
+    echo "    ⚠️  No encuentro apksigner (build-tools del SDK): no se puede comprobar la firma de WhatsApp. No se instala."
+  elif ! "$APKSIGNER" verify --print-certs "$WHATSAPP_APK" 2>/dev/null \
        | grep -qi "SHA-256 digest: $WHATSAPP_CERT_SHA256"; then
     echo "    ⚠️  $WHATSAPP_APK no está firmado por WhatsApp. No se instala."
   else
@@ -54,7 +56,10 @@ else
 fi
 
 echo "==> 3. Activando modo Device Owner oficial (conservando Bootloader cerrado y Play Integrity)..."
-if adb shell dumpsys device_policy | grep -q "$PKG"; then
+# Only the owner line counts (the package also shows up in other parts of the dump).
+DPM_DUMP="$(adb shell dumpsys device_policy 2>/dev/null || true)"
+# No grep -q: it exits at the first match and, under pipefail, the first grep's SIGPIPE would read as "not owner".
+if grep -A3 "Device Owner" <<<"$DPM_DUMP" | grep "admin=ComponentInfo{$PKG/" >/dev/null; then
   echo "    Device Owner ya estaba activo para $PKG ✓"
 else
   adb shell dpm set-device-owner "$ADMIN"
@@ -64,10 +69,22 @@ fi
 echo "==> 4. Configurando navegación clásica de 3 botones grandes (sin gestos accidentales en bordes)..."
 adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton >/dev/null 2>&1 || true
 
-echo "==> 5. Asignando Abuelo como Pantalla de Inicio y Teléfono Principal XXL (ROLE_DIALER)..."
+echo "==> 5. Asignando AbueloOS como Pantalla de Inicio y Teléfono Principal XXL (ROLE_DIALER)..."
 adb shell cmd role add-role-holder --user 0 android.app.role.HOME "$PKG" 0 >/dev/null 2>&1 || true
 adb shell cmd role add-role-holder --user 0 android.app.role.DIALER "$PKG" 0 >/dev/null 2>&1 || true
 adb shell cmd role add-role-holder --user 0 android.app.role.CALL_SCREENING "$PKG" 0 >/dev/null 2>&1 || true
+# The HOME call can fail on a busy phone (exit 255 after 5 s in a rehearsal), so check it and retry once.
+home_role_holders() {
+  adb shell cmd role get-role-holders --user 0 android.app.role.HOME 2>/dev/null | tr -d '\r' || true
+}
+is_home_holder() { case ";$(home_role_holders);" in *";$PKG;"*) return 0 ;; *) return 1 ;; esac; }
+if ! is_home_holder; then
+  sleep 3
+  adb shell cmd role add-role-holder --user 0 android.app.role.HOME "$PKG" 0 >/dev/null 2>&1 || true
+fi
+if ! is_home_holder; then
+  echo "    ⚠️  Android aún no tiene a AbueloOS como pantalla de inicio. Como propietario del dispositivo, AbueloOS se pone él solo como inicio al arrancar; si al final no aparece, pulsa el botón de inicio del móvil."
+fi
 
 echo "==> 6. Permisos especiales (Brillo mínimo, No Molestar, Exención de batería y Alarmas exactas)..."
 adb shell appops set "$PKG" WRITE_SETTINGS allow >/dev/null 2>&1 || true
@@ -95,6 +112,8 @@ for noisy in com.motorola.moto com.motorola.actions com.motorola.genie com.googl
 done
 
 echo "==> 9. Lanzando AbueloOS..."
+# Wake the screen first: an activity started while the screen is off is paused at once.
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/.HomeActivity" >/dev/null
 
 echo "==> 10. Conectando con la nube familiar (AbueloOS Familia)..."
@@ -108,7 +127,8 @@ fi
 echo ""
 echo "============================================================================"
 echo "✅ ¡LISTO! $MODEL aprovisionado con AbueloOS."
-echo "   - Para elegir perfil (Carmen / Paco / Manolo / Pilar) o conectar Wi-Fi / Gmail:"
-echo "     Mantén pulsada 4 segundos la parte derecha de la franja oscura de la hora."
+echo "   - Para Wi-Fi o cuentas: pantalla FAMILIA (mantén pulsada 4 segundos la parte derecha de la franja"
+echo "     oscura de la hora) › «Abrir Ajustes de Android (wifi, cuentas)»."
+echo "     Los perfiles salen al conectar la nube (scripts/connect_cloud.sh)."
 echo "   - Recuerda quitar el código PIN de la tarjeta SIM antes de entregárselo al abuelo."
 echo "============================================================================"

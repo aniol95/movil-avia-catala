@@ -41,7 +41,6 @@ public final class FamilySyncClient {
 
     private FamilySyncClient() {}
 
-    private static final int[] CONTACT_COLORS = {0xFF1D4ED8, 0xFF047857, 0xFFB45309, 0xFFBE123C, 0xFF6D28D9};
     private static final Object SYNC_LOCK = new Object();
 
     /**
@@ -65,6 +64,8 @@ public final class FamilySyncClient {
             return "sync skipped: cloud not configured (url/key/elder_id)";
         }
         String eid = enc(elderId);
+        // A new elder on this phone: the previous one's pending rows and notices stay behind.
+        AbueloStore.stampElderProfile(c);
 
         try {
             // 1. Push live telemetry (Battery, Charging, GPS, Morning Check-in). updated_at is
@@ -101,6 +102,7 @@ public final class FamilySyncClient {
             if (elders.length() == 0) {
                 return "sync failed: elder_id '" + elderId + "' not visible (wrong id or RLS policies missing)";
             }
+            if (profileChanged(c, elderId)) return PROFILE_CHANGED;
             JSONObject e = elders.getJSONObject(0);
             AbueloStore.setElderProfile(c, elderId,
                     e.optString("name", AbueloStore.elderName(c)),
@@ -112,6 +114,7 @@ public final class FamilySyncClient {
             AbueloStore.setCallFirewall(c,
                     e.optBoolean("block_unknown_callers", false),
                     parseTimestampMs(e.isNull("doctor_window_until") ? "" : e.optString("doctor_window_until", "")));
+            applyHomeSettings(c, e, elderId);
 
             // 4. Pull remote contacts. An empty answer keeps the phone's list while the cloud has
             //    never had any (a brand-new cloud must not wipe her phonebook); once it has, an
@@ -130,13 +133,16 @@ public final class FamilySyncClient {
                     for (int i = 0; i < arr.length(); i++) {
                         JSONObject o = arr.getJSONObject(i);
                         seen.add(o.optString("id"));
+                        // A number dictated by voice waits for the family's approval: until
+                        // then the phone does not show it, call it or let it past the call filter.
+                        if (!o.optBoolean("approved", true)) continue;
                         list.add(new AbueloStore.ContactItem(
-                                o.optString("id"),
+                                c, o.optString("id"),
                                 o.optString("name"),
                                 o.optString("relation", "Familia"),
                                 o.optString("phone"),
-                                "",
-                                CONTACT_COLORS[i % CONTACT_COLORS.length],
+                                FamilyPhotos.contactFace(c, o),
+                                FamilyRules.avatarIndex(avatarIndexOf(o), i),
                                 o.optBoolean("is_speed_dial", i < 3),
                                 o.optBoolean("auto_answer", false)
                         ));
@@ -145,6 +151,7 @@ public final class FamilySyncClient {
                     for (AbueloStore.ContactItem local : AbueloStore.contacts(c)) {
                         if (pending.contains(local.id) && !seen.contains(local.id)) list.add(local);
                     }
+                    if (profileChanged(c, elderId)) return PROFILE_CHANGED;
                     AbueloStore.saveContacts(c, list);
                     contactCount = list.size();
                 }
@@ -176,7 +183,7 @@ public final class FamilySyncClient {
                     list.add(new AbueloStore.ReminderItem(
                             id, timeHm,
                             o.optString("title", "Medicina"),
-                            mine != null ? mine.boxPhotoPath : "",
+                            FamilyPhotos.boxPhoto(c, o),
                             mine != null ? mine.voicePath : "",
                             fasting, confirmed,
                             fasting ? fastingDay(o, timeHm) : ""
@@ -186,6 +193,7 @@ public final class FamilySyncClient {
                 for (AbueloStore.ReminderItem r : local.values()) {
                     if (pending.contains(r.id) && !seen.contains(r.id)) list.add(r);
                 }
+                if (profileChanged(c, elderId)) return PROFILE_CHANGED;
                 AbueloStore.saveReminders(c, list);
                 // Always re-arm: cancels alarms of removed reminders, keeps snoozes.
                 ReminderScheduler.rescheduleAll(c);
@@ -214,12 +222,202 @@ public final class FamilySyncClient {
                 zoneCount = zones.size();
             }
             c.sendBroadcast(new Intent(ACTION_SYNCED).setPackage(c.getPackageName()));
+            FamilyPhotos.afterSync(c);
+            RemoteOrders.requestPoll(c);
+            RemoteInventory.requestUploadIfChanged(c);
+            // Last, so a slow or refused upload never delays Home's refresh or the hooks above.
+            try {
+                uploadExpiredNotices(c, elderId);
+            } catch (RuntimeException ex) {
+                Log.w(TAG, "expired notices upload skipped: " + ex.getClass().getSimpleName());
+            }
             return "sync ok: elder=" + elderId + " telemetry=" + (teleOk ? "sent" : "FAILED")
                     + " contacts=" + contactCount + " reminders=" + reminderCount + " places=" + zoneCount
                     + " pendingUploads=" + (AbueloStore.pendingUploads(c, "elder_contacts").size()
                     + AbueloStore.pendingUploads(c, "elder_reminders").size());
         } catch (Exception e) {
             return "sync failed: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+    }
+
+    // ---- New home settings, demo profile and expired notices (backend migration 012) ----
+    // Every field is read only when the column exists, so an older backend never clears a value.
+
+    private static void applyHomeSettings(Context c, JSONObject e, String elderId) {
+        if (e.has("tile_order")) AbueloStore.setTileOrder(c, stringList(e.opt("tile_order")));
+        if (e.has("show_sos_tile")) AbueloStore.setTileEnabled(c, "sos", e.optBoolean("show_sos_tile", false));
+        if (e.has("urgent_contact_id")) {
+            AbueloStore.setUrgentContactId(c, e.isNull("urgent_contact_id") ? "" : e.optString("urgent_contact_id", ""));
+        }
+        AbueloStore.setDemoProfile(c, isDemo(e, elderId));
+    }
+
+    /** elders.is_demo; before that column exists, the development stack's "_demo" ids. */
+    private static boolean isDemo(JSONObject elder, String elderId) {
+        if (elder.has("is_demo") && !elder.isNull("is_demo")) return elder.optBoolean("is_demo", false);
+        return elderId != null && elderId.endsWith(DEMO_ID_SUFFIX);
+    }
+
+    private static final String DEMO_ID_SUFFIX = "_demo";
+
+    /** elder_contacts.avatar_index, or null when the column or the value is missing. */
+    private static Integer avatarIndexOf(JSONObject contact) {
+        if (!contact.has("avatar_index") || contact.isNull("avatar_index")) return null;
+        return contact.optInt("avatar_index", -1);
+    }
+
+    /** A JSON array (text[] in PostgREST) or a comma list as strings; anything else is empty. */
+    private static List<String> stringList(Object v) {
+        List<String> out = new ArrayList<>();
+        if (v instanceof JSONArray) {
+            JSONArray a = (JSONArray) v;
+            for (int i = 0; i < a.length(); i++) {
+                if (!a.isNull(i)) out.add(a.optString(i, ""));
+            }
+        } else if (v instanceof String) {
+            for (String part : ((String) v).split(",")) out.add(part);
+        }
+        return out;
+    }
+
+    private static final String PROFILE_CHANGED = "sync skipped: the panel chose another profile during this sync";
+
+    /** The family chose another elder while this sync ran: its answers belong to the previous one. */
+    private static boolean profileChanged(Context c, String elderId) {
+        return !elderId.equals(AbueloStore.elderId(c));
+    }
+
+    private static final String EXPIRED_NOTICES_PATH = "elder_expired_notices?on_conflict=elder_id,id";
+    private static final String EXPIRED_NOTICES_PREFER = "resolution=merge-duplicates,return=minimal";
+
+    /**
+     * Sends the notices that left her screens in the last 7 days (D27) to elder_expired_notices,
+     * each once. Left out: notices from before the last profile switch (the previous elder's) and
+     * the panel's test notices. A refused batch is retried row by row when the server judged the
+     * rows; a row it refuses for good is not sent again. Anything else (an older backend without
+     * the table, no connection) waits NOTICE_RETRY_MS and never fails the sync.
+     */
+    private static void uploadExpiredNotices(Context c, String elderId) {
+        if (profileChanged(c, elderId)) return;
+        long now = System.currentTimeMillis();
+        List<NoticeCenter.NoticeItem> history = NoticeCenter.expiredHistory(c);
+        Set<String> sent = AbueloStore.expiredNoticesSent(c);
+        Set<String> current = new HashSet<>();
+        for (NoticeCenter.NoticeItem it : history) current.add(it.id);
+        boolean pruned = sent.retainAll(current);
+        if (pruned) AbueloStore.setExpiredNoticesSent(c, sent);
+        if (now < AbueloStore.expiredNoticesRetryAt(c)) return;
+
+        long profileSince = AbueloStore.profileSinceMs(c);
+        Set<Long> tests = AbueloStore.familyTestNoticeTimes(c);
+        List<String> ids = new ArrayList<>();
+        List<JSONObject> rows = new ArrayList<>();
+        for (NoticeCenter.NoticeItem it : history) {
+            if (sent.contains(it.id) || !FamilyRules.uploadableNoticeId(it.id)
+                    || !FamilyRules.insideUploadWindow(it.expiredAtMs, now)
+                    || !FamilyRules.belongsToProfile(it.arrivedAtMs, profileSince)
+                    || tests.contains(it.timestampMs)) continue;
+            try {
+                rows.add(expiredNoticeRow(c, elderId, it));
+                ids.add(it.id);
+            } catch (org.json.JSONException ex) {
+                Log.w(TAG, "expired notice row skipped: " + ex.getMessage());
+            }
+        }
+        if (rows.isEmpty()) return;
+        CloudApi.Response batch = CloudApi.rest(c, "POST", EXPIRED_NOTICES_PATH,
+                new JSONArray(rows).toString(), EXPIRED_NOTICES_PREFER);
+        if (batch.ok()) {
+            sent.addAll(ids);
+        } else if (FamilyRules.retryRowByRow(batch.code)) {
+            sent.addAll(uploadRowByRow(c, ids, rows));
+        }
+        AbueloStore.setExpiredNoticesSent(c, sent);
+        boolean allSent = sent.containsAll(ids);
+        AbueloStore.setExpiredNoticesRetryAt(c, allSent ? 0L : now + FamilyRules.NOTICE_RETRY_MS);
+    }
+
+    /** One POST per row (at most NOTICE_ROW_RETRY_MAX): the ids that need no more tries. */
+    private static Set<String> uploadRowByRow(Context c, List<String> ids, List<JSONObject> rows) {
+        int n = Math.min(rows.size(), FamilyRules.NOTICE_ROW_RETRY_MAX);
+        int[] codes = new int[n];
+        boolean anyPassed = false;
+        for (int i = 0; i < n; i++) {
+            codes[i] = CloudApi.rest(c, "POST", EXPIRED_NOTICES_PATH,
+                    new JSONArray().put(rows.get(i)).toString(), EXPIRED_NOTICES_PREFER).code;
+            anyPassed |= codes[i] >= 200 && codes[i] < 300;
+        }
+        Set<String> done = new HashSet<>();
+        for (int i = 0; i < n; i++) {
+            if (FamilyRules.rowDone(codes[i], anyPassed)) done.add(ids.get(i));
+        }
+        Log.i(TAG, "expired notices one by one: " + done.size() + " of " + n + " settled");
+        return done;
+    }
+
+    private static JSONObject expiredNoticeRow(Context c, String elderId, NoticeCenter.NoticeItem it)
+            throws org.json.JSONException {
+        boolean call = it.isMissedCall();
+        JSONObject o = new JSONObject();
+        o.put("elder_id", elderId);
+        o.put("id", it.id);
+        o.put("kind", call ? "call" : "sms");
+        // Who, as the family may see it: a name only when the sender is in her contacts now;
+        // anyone else is «número desconocido», with no number (privacy text, 2026-12-09).
+        String label = NoticeCenter.senderLabel(c, it);
+        boolean known = FamilyRules.uploadKnown(AbueloStore.findContactByNumber(c, it.phone) != null, label);
+        o.put("sender", FamilyRules.uploadSender(known, label));
+        o.put("phone", FamilyRules.uploadPhone(known, it.phone));
+        // Never the message text (decision 2026-12-09): SMS bodies hold bank codes and health
+        // appointments, and the pilot's anon-key rules let anyone with the key read these rows.
+        // The column keeps its default ''.
+        o.put("known", known);
+        o.put("call_count", FamilyRules.clampCount(it.count));
+        o.put("happened_at", Instant.ofEpochMilli(
+                FamilyRules.happenedAtForUpload(it.timestampMs, it.expiredAtMs)).toString());
+        o.put("seen_at", it.seenAtMs > 0 ? Instant.ofEpochMilli(it.seenAtMs).toString() : JSONObject.NULL);
+        o.put("expired_at", Instant.ofEpochMilli(it.expiredAtMs).toString());
+        return o;
+    }
+
+    /** One elder profile the family's cloud holds (for the panel's «Perfil de este móvil»). */
+    public static final class Profile {
+        public final String id;
+        public final String name;
+        public final boolean demo;
+
+        Profile(String id, String name, boolean demo) {
+            this.id = id;
+            this.name = name;
+            this.demo = demo;
+        }
+    }
+
+    /**
+     * The profiles the family's cloud holds, by name, or null when the cloud is not set up or did
+     * not answer. Network: call it off the main thread.
+     */
+    public static List<Profile> listProfiles(Context c) {
+        String base = AbueloStore.supabaseUrl(c);
+        String key = AbueloStore.supabaseAnonKey(c);
+        if (base.isEmpty() || key.isEmpty()) return null;
+        try {
+            String raw = httpJson(base + "/rest/v1/elders?select=id,name,is_demo&order=name.asc", "GET", key, null, null);
+            // A backend without migration 012 has no is_demo column and refuses that select.
+            if (raw == null) raw = httpJson(base + "/rest/v1/elders?select=id,name&order=name.asc", "GET", key, null, null);
+            if (raw == null) return null;
+            JSONArray arr = new JSONArray(raw);
+            List<Profile> out = new ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                String id = o.optString("id", "");
+                if (id.isEmpty()) continue;
+                out.add(new Profile(id, o.optString("name", id), isDemo(o, id)));
+            }
+            return out;
+        } catch (Exception e) {
+            Log.w(TAG, "profile list failed: " + e.getClass().getSimpleName());
+            return null;
         }
     }
 

@@ -80,22 +80,8 @@ final class PhoneScreen {
         pflp.bottomMargin = Ui.dp(a, 20);
         page.addView(previewFooter, pflp);
 
-        // 2. Buttons on the home screen ------------------------------------------------------
-        LinearLayout tiles = Ui.card(a, 0);
-        tiles.addView(Ui.switchRow(a, 0, 0, "Radio", null, e.showRadioTile,
-                (b, on) -> toggle(a, elderId, "show_radio_tile", on, previewHolder)));
-        setLeading(tiles, artThumb(a, R.drawable.art_tile_radio, Ui.RADIO_WARM));
-        tiles.addView(Ui.divider(a, 58));
-        tiles.addView(Ui.switchRow(a, 0, 0, "Mi banco", null, e.showBankTile,
-                (b, on) -> toggle(a, elderId, "show_bank_tile", on, previewHolder)));
-        setLeading(tiles, artThumb(a, R.drawable.art_tile_bank, Ui.BANK_NAVY));
-        tiles.addView(Ui.divider(a, 58));
-        tiles.addView(Ui.switchRow(a, 0, 0, "WhatsApp", null, e.showWhatsappTile,
-                (b, on) -> toggle(a, elderId, "show_whatsapp_tile", on, previewHolder)));
-        setLeading(tiles, whatsappThumb(a));
-        String fixed = "Llamar, Fotos y Cámara";
-        section(a, page, "Botones de su pantalla", tiles, fixed + " están siempre. WhatsApp viene puesto en su móvil"
-                + " y sale encendido. Si quedan botones impares, aparece AYUDA, que llama al primer contacto.");
+        // 2. Buttons on the home screen, their order and the demo switch ---------------------
+        page.addView(HomeButtonsCard.build(a, elderId, () -> renderPreview(a, elderId, previewHolder)));
 
         // 3. Calls ---------------------------------------------------------------------------
         LinearLayout calls = Ui.card(a, 0);
@@ -143,6 +129,8 @@ final class PhoneScreen {
         section(a, page, "Contra estafas", scam, "Si le llama un número que no está en sus contactos, su móvil le"
                 + " recuerda que pida esta palabra. Quien no la sepa, no es de la familia.");
 
+        // Apps of the phone -------------------------------------------------------------------
+        page.addView(RemoteSection.buildAppsCard(a));
 
         // 5. Sync status ---------------------------------------------------------------------
         page.addView(syncStatus(a));
@@ -152,12 +140,6 @@ final class PhoneScreen {
 
     // ------------------------------------------------------------------------------------------
     // Settings helpers
-
-    /** A tile switch: saves it and redraws the preview at once (even while a field keeps the keyboard). */
-    private static void toggle(MainActivity a, String elderId, String column, boolean on, FrameLayout previewHolder) {
-        a.store().setElderField(elderId, column, on);
-        renderPreview(a, elderId, previewHolder);
-    }
 
     /** Header, card (no gap below) and grey footer, like an iOS Form section. */
     private static void section(Context c, LinearLayout page, String header, LinearLayout card, String footer) {
@@ -169,42 +151,6 @@ final class PhoneScreen {
         LinearLayout.LayoutParams flp = Ui.matchWrap();
         flp.bottomMargin = Ui.dp(c, 20);
         page.addView(f, flp);
-    }
-
-    /** Puts a leading view into the switch row just added to the card (switchRow only takes icons). */
-    private static void setLeading(LinearLayout card, View leading) {
-        View last = card.getChildAt(card.getChildCount() - 1);
-        if (!(last instanceof LinearLayout)) return;
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) leading.getLayoutParams();
-        lp.rightMargin = Ui.dp(card.getContext(), 12);
-        ((LinearLayout) last).addView(leading, 0, lp);
-    }
-
-    /** Small copy of a home tile (art on white, border in the tile colour) for the switch rows. */
-    private static View artThumb(Context c, int artRes, int color) {
-        FrameLayout f = new FrameLayout(c);
-        f.setBackground(Ui.roundedStroke(Color.WHITE, color, Math.max(1, Ui.dp(c, 1.5f)), Ui.dp(c, 8)));
-        int pad = Ui.dp(c, 3);
-        f.setPadding(pad, pad, pad, pad);
-        Bitmap art = ArtImages.get(c, artRes);
-        if (art != null) {
-            ImageView iv = new ImageView(c);
-            iv.setImageBitmap(art);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            f.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        }
-        f.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 32), Ui.dp(c, 32)));
-        return f;
-    }
-
-    private static View whatsappThumb(Context c) {
-        FrameLayout f = new FrameLayout(c);
-        f.setBackground(Ui.roundedStroke(Color.WHITE, Ui.WHATSAPP_GREEN, Math.max(1, Ui.dp(c, 1.5f)), Ui.dp(c, 8)));
-        int pad = Ui.dp(c, 3);
-        f.setPadding(pad, pad, pad, pad);
-        f.addView(new BubbleView(c), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        f.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 32), Ui.dp(c, 32)));
-        return f;
     }
 
     /** "Espera al médico" row: what the window does now and the button to open / close it. */
@@ -312,7 +258,7 @@ final class PhoneScreen {
     }
 
     // ------------------------------------------------------------------------------------------
-    // Home preview (iPhone PhonePreview, phone Tile.homeTiles)
+    // Home preview (iPhone PhonePreview): page 1 of her home in the family's order
 
     private static void renderPreview(MainActivity a, String elderId, FrameLayout holder) {
         Models.Elder e = a.store().elder(elderId);
@@ -450,7 +396,7 @@ final class PhoneScreen {
             avatar.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26)));
         }
         face.addView(avatar);
-        TextView label = dpText(c, (i + 1) + " · " + (contact != null ? contact.name : "—"), 9, Color.BLACK);
+        TextView label = dpText(c, (i + 1) + " · " + (contact != null ? FamilyLabels.forDisplay(contact.name) : "—"), 9, Color.BLACK);
         label.setTypeface(Typeface.DEFAULT_BOLD);
         label.setGravity(Gravity.CENTER);
         label.setMaxLines(1);

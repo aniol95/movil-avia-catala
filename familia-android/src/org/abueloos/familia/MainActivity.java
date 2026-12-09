@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.PixelFormat;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,6 +20,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -34,6 +36,8 @@ import java.io.InputStream;
 /**
  * The only activity: top bar (title + cloud button), grandparent chips, the content of the
  * selected tab, bottom tab bar and toasts. Screens are rebuilt from FamilyStore on every change.
+ * A toast has its own window, added again for each toast, so it shows above whatever is open:
+ * a full-screen sheet (Ui.Sheet) or a dialog lives in a window over this one.
  */
 public final class MainActivity extends Activity implements FamilyStore.Listener, FamilyStore.ToastSink {
     static final int TAB_STATUS = 0;
@@ -45,14 +49,26 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
     private static final int[] TAB_ICONS = {R.drawable.ic_heart, R.drawable.ic_group, R.drawable.ic_pill, R.drawable.ic_smartphone};
     private static final long AUTO_REFRESH_MS = 60_000;
     private static final int REQ_PICK_IMAGE = 41;
+    private static final int REQ_PICK_IMAGES = 42;
     /** Even with no new data, redraw now and then so "hace 5 minutos" and late medicines stay true. */
     private static final long MAX_CONTENT_AGE_MS = 60_000;
     /** A rebuild waits this long after the last touch or scroll, so it never cuts a gesture short. */
     private static final long IDLE_MS = 400;
+    /** Room around a toast inside its window, for its shadow. */
+    private static final int TOAST_PAD_DP = 12;
+    /** How long a toast stays readable, counted from its first drawn frame. */
+    private static final long TOAST_READ_MS = 4500;
+    /** Upper bound for the first frame to arrive before the toast is dropped anyway. */
+    private static final long TOAST_FIRST_FRAME_GRACE_MS = 10_000;
 
     /** Receives a picked photo (already scaled to at most 1440 px), or nothing if cancelled. */
     interface ImageCallback {
         void onImage(Bitmap image);
+    }
+
+    /** Receives the picked photos (at most the asked number), or nothing if cancelled. */
+    interface UrisCallback {
+        void onUris(java.util.List<Uri> uris);
     }
 
     private FamilyStore store;
@@ -72,6 +88,8 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
     private boolean pendingRebuild;
     private boolean resumed;
     private ImageCallback pendingImage;
+    private UrisCallback pendingUris;
+    private int pendingUrisMax;
 
     private TextView titleView;
     private LinearLayout cloudButton;
@@ -82,6 +100,8 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
     private View content;
     private LinearLayout tabBar;
     private LinearLayout toastView;
+    /** toastView plus room for its shadow; the content of the toast window. */
+    private FrameLayout toastFrame;
     private final Runnable hideToast = this::hideToastNow;
     private final Runnable idleRebuild = () -> {
         if (pendingRebuild) onStoreChanged();
@@ -125,6 +145,7 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
         store.setToastSink(this);
         handler.removeCallbacks(autoRefresh);
         handler.post(autoRefresh);
+        RemoteSection.resumeSheets();
     }
 
     @Override
@@ -132,6 +153,7 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
         super.onPause();
         resumed = false;
         handler.removeCallbacks(autoRefresh);
+        RemoteSection.pauseSheets();
         // The process may be killed in the background: write what was just saved right now.
         store.flush();
     }
@@ -158,8 +180,11 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
         // An editor left open would keep its "already open" guard set and this activity alive.
         ContactsScreen.closeEditor();
         RemindersScreen.closeEditor();
+        AlbumSheet.close();
+        RemoteSection.closeSheets();
         store.removeListener(this);
         store.setToastSink(null);
+        removeToastWindow();
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
@@ -229,9 +254,49 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
         }
     }
 
+    /** Lets the user pick up to max photos from the gallery (no permission needed). Main thread. */
+    void pickImages(int max, UrisCallback cb) {
+        pendingUris = cb;
+        pendingUrisMax = Math.max(1, max);
+        Intent i;
+        if (Build.VERSION.SDK_INT >= 33) {
+            i = new Intent(MediaStore.ACTION_PICK_IMAGES);
+            int limit = Math.min(pendingUrisMax, MediaStore.getPickImagesMaxLimit());
+            if (limit > 1) i.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, limit);
+        } else {
+            i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.setType("image/*");
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
+        try {
+            startActivityForResult(i, REQ_PICK_IMAGES);
+        } catch (ActivityNotFoundException e) {
+            pendingUris = null;
+            onToast("No hay ninguna galería de fotos en este móvil.", FamilyStore.TOAST_WARNING);
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_IMAGES) {
+            UrisCallback cb = pendingUris;
+            pendingUris = null;
+            if (cb == null || resultCode != RESULT_OK || data == null) return;
+            java.util.List<Uri> uris = new java.util.ArrayList<>();
+            android.content.ClipData clip = data.getClipData();
+            if (clip != null) {
+                for (int k = 0; k < clip.getItemCount() && uris.size() < pendingUrisMax; k++) {
+                    Uri u = clip.getItemAt(k).getUri();
+                    if (u != null) uris.add(u);
+                }
+            } else if (data.getData() != null) {
+                uris.add(data.getData());
+            }
+            if (!uris.isEmpty()) cb.onUris(uris);
+            return;
+        }
         if (requestCode != REQ_PICK_IMAGE) return;
         ImageCallback cb = pendingImage;
         pendingImage = null;
@@ -271,7 +336,7 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
             o2.inSampleSize = sample;
             try (InputStream is = getContentResolver().openInputStream(uri)) {
                 Bitmap b = BitmapFactory.decodeStream(is, null, o2);
-                return b == null ? null : FamilyStore.scaleToFit(b, maxSide);
+                return b == null ? null : PhotoEncoder.rotateForExif(getContentResolver(), uri, FamilyStore.scaleToFit(b, maxSide));
             }
         } catch (Exception | OutOfMemoryError e) {
             return null;
@@ -407,8 +472,15 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
         contentHost = new FrameLayout(this);
         contentHost.setBackgroundColor(Ui.PAGE_BG);
         column.addView(contentHost, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        removeToastWindow();
         toastView = Ui.row(this);
         toastView.setVisibility(View.GONE);
+        toastFrame = new FrameLayout(this);
+        int pad = Ui.dp(this, TOAST_PAD_DP);
+        toastFrame.setPadding(Ui.dp(this, 12), pad, Ui.dp(this, 12), pad);
+        toastFrame.setClipToPadding(false);
+        toastFrame.addView(toastView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Tab bar
         column.addView(Ui.divider(this, 0));
@@ -604,14 +676,6 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
         if (content != null) contentHost.removeView(content);
         content = next;
         contentHost.addView(content, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if (toastView.getParent() == null) {
-            FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
-            tlp.setMargins(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), 0);
-            contentHost.addView(toastView, tlp);
-        } else {
-            toastView.bringToFront();
-        }
         builtForElderId = elderId;
         builtForTab = tab;
         builtForRevision = store.revision();
@@ -696,19 +760,85 @@ public final class MainActivity extends Activity implements FamilyStore.Listener
         toastView.setOnClickListener(v -> hideToastNow());
         toastView.setContentDescription(text);
         toastView.setVisibility(View.VISIBLE);
-        toastView.bringToFront();
-        toastView.setAlpha(0f);
-        toastView.setTranslationY(-Ui.dp(this, 16));
-        toastView.animate().alpha(1f).translationY(0).setDuration(220).start();
-        toastView.announceForAccessibility(text);
         handler.removeCallbacks(hideToast);
-        handler.postDelayed(hideToast, 4500);
+        if (!showToastWindow()) return;
+        // Fully opaque from its first frame: on a busy phone the fresh window's first frame can
+        // come seconds late, and a fade-in from 0 left it on screen but invisible. Only a short
+        // slide is animated.
+        toastView.setAlpha(1f);
+        toastView.setTranslationY(-Ui.dp(this, 16));
+        toastView.animate().translationY(0).setDuration(220).start();
+        toastView.announceForAccessibility(text);
+        startHideTimerOnFirstDraw();
+    }
+
+    /** The 4.5 s reading time counts from the first frame the toast is really drawn. */
+    private void startHideTimerOnFirstDraw() {
+        View shown = toastView;
+        shown.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (shown.getViewTreeObserver().isAlive()) {
+                    shown.getViewTreeObserver().removeOnPreDrawListener(this);
+                }
+                handler.removeCallbacks(hideToast);
+                handler.postDelayed(hideToast, TOAST_READ_MS);
+                return true;
+            }
+        });
+        // Fallback if no frame ever comes (window refused late): never leave it up for ever.
+        handler.postDelayed(hideToast, TOAST_READ_MS + TOAST_FIRST_FRAME_GRACE_MS);
     }
 
     private void hideToastNow() {
         handler.removeCallbacks(hideToast);
         if (toastView.getVisibility() != View.VISIBLE) return;
-        toastView.animate().alpha(0f).translationY(-Ui.dp(this, 16)).setDuration(180)
-                .withEndAction(() -> toastView.setVisibility(View.GONE)).start();
+        View shown = toastView;
+        shown.animate().alpha(0f).translationY(-Ui.dp(this, 16)).setDuration(180)
+                .withEndAction(() -> {
+                    shown.setVisibility(View.GONE);
+                    if (shown == toastView) removeToastWindow();
+                }).start();
+    }
+
+    /**
+     * (Re)adds the toast window on top of this activity's windows, just under the top bar of
+     * whatever is in front: the newest open sheet, or else this screen's content. It never takes
+     * the focus or the keyboard, and touches outside the toast go to the window below.
+     * False when the window cannot be added (the activity is going away).
+     */
+    private boolean showToastWindow() {
+        removeToastWindow();
+        if (isFinishing() || isDestroyed()) return false;
+        View sheet = Ui.Sheet.topContent(this);
+        int[] at = new int[2];
+        (sheet != null ? sheet : contentHost).getLocationInWindow(at);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        // The toast keeps its old place: 8 dp under the top of the content (the frame adds TOAST_PAD_DP).
+        lp.y = Math.max(0, at[1] + Ui.dp(this, 8) - Ui.dp(this, TOAST_PAD_DP));
+        lp.windowAnimations = 0;
+        lp.setTitle("Familia toast");
+        if (Build.VERSION.SDK_INT >= 30) lp.setFitInsetsTypes(0);
+        try {
+            getWindowManager().addView(toastFrame, lp);
+            return true;
+        } catch (WindowManager.BadTokenException | IllegalStateException e) {
+            return false;
+        }
+    }
+
+    private void removeToastWindow() {
+        if (toastFrame == null || toastFrame.getParent() == null) return;
+        try {
+            getWindowManager().removeViewImmediate(toastFrame);
+        } catch (IllegalArgumentException e) {
+            // already gone with the activity's windows
+        }
     }
 }

@@ -10,6 +10,7 @@ enum Brand {
     /// Text/icons drawn on top of `accent`.
     static let onAccent = Color(light: 0xFFFFFF, dark: 0x0F172A)
     static let callGreen = Color(hex: 0x15803D)
+    static let askGold = Color(hex: 0xB45309)
     static let photosBlue = Color(hex: 0x0369A1)
     static let cameraSlate = Color(hex: 0x1E293B)
     static let radioWarm = Color(hex: 0x9A3412)

@@ -24,6 +24,7 @@
   var FOR_WHOM = { madre_padre: 'Su madre o su padre', abuela_abuelo: 'Su abuela o su abuelo', otra_persona: 'Otra persona' };
   var ANDROID = { usa_el_suyo: 'Usará su Android', quiere_uno_nuevo: 'Quiere uno nuevo', no_lo_se: 'No lo sabe' };
   var CONTACT = { correo: 'Por correo', llamada: 'Con una llamada', whatsapp: 'Por WhatsApp' };
+  var INTERESTS = { plus: 'Plus', movil_listo: 'Móvil listo' };
   var NONE = 'Sin responder';
 
   var rows = [];
@@ -236,7 +237,7 @@
   function wipeData() {
     rows = [];
     lastLoaded = 0;
-    ['tbody', 'chart', 'chart-tbody', 'b-pref', 'b-who', 'b-android', 'b-prov', 'b-src'].forEach(function (id) { clear($(id)); });
+    ['tbody', 'chart', 'chart-tbody', 'b-int', 'b-pref', 'b-who', 'b-android', 'b-prov', 'b-src'].forEach(function (id) { clear($(id)); });
     $('search').value = '';
   }
 
@@ -258,6 +259,13 @@
     if (v == null) return '';
     return String(v).slice(0, max || 300);
   }
+  function validDate(v) {
+    var d = v ? new Date(v) : null;
+    return d && !isNaN(d) ? d : null;
+  }
+  function strList(v) {
+    return Array.isArray(v) ? v.slice(0, 4).map(function (x) { return str(x, 20); }).filter(Boolean).sort() : [];
+  }
   function normalise(r) {
     var d = new Date(r && r.created_at);
     return {
@@ -270,7 +278,11 @@
       province: str(r && r.province, 60),
       for_whom: str(r && r.for_whom, 40),
       has_android: str(r && r.has_android, 40),
-      source: str(r && r.source, 60)
+      source: str(r && r.source, 60),
+      interests: strList(r && r.interests),
+      // Lo que pidió después, ya apuntado: va aparte porque cualquiera que sepa su correo o teléfono puede pedirlo.
+      added: strList(r && r.added_interests),
+      addedAt: validDate(r && r.added_at)
     };
   }
   function label(map, v) { return v ? (map[v] || v) : NONE; }
@@ -280,6 +292,17 @@
     return m ? '+34 ' + m[1] + ' ' + m[2] + ' ' + m[3] : (p || '');
   }
   function who(r) { return r.email || fmtPhone(r.phone) || 'esta persona'; }
+  // Qué le interesa: «Plus», «Móvil listo» o «Los dos», contando lo que pidió después.
+  // Las altas de la web antigua llegan como «Móvil listo».
+  function namesOf(list) {
+    if (list.length === 2 && list[0] === 'movil_listo' && list[1] === 'plus') return 'Los dos';
+    return list.map(function (v) { return label(INTERESTS, v); }).join(' y ');
+  }
+  function interestsLabel(r) {
+    var all = r.interests.concat(r.added.filter(function (v) { return r.interests.indexOf(v) === -1; })).sort();
+    return all.length ? namesOf(all) : 'Sin indicar';
+  }
+  function addedLabel(r) { return r.added.length ? namesOf(r.added) : ''; }
 
   async function load(opts) {
     if (loading) return;
@@ -334,6 +357,7 @@
       new Date(lastLoaded).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) +
       '. Se actualiza solo cada minuto.';
     renderChart();
+    renderBars('b-int', count(interestsLabel), 0);
     renderBars('b-pref', count(function (r) {
       if (r.contact_pref) return label(CONTACT, r.contact_pref);
       return r.email && r.phone ? 'Sin preferencia (dejó los dos)' : r.phone ? 'Sin preferencia (solo teléfono)' : 'Sin preferencia (solo correo)';
@@ -488,7 +512,7 @@
   }
 
   function haystack(r) {
-    return [r.email, r.phone, fmtPhone(r.phone), r.name, r.province, r.source, label(CONTACT, r.contact_pref),
+    return [r.email, r.phone, fmtPhone(r.phone), r.name, r.province, r.source, interestsLabel(r), label(CONTACT, r.contact_pref),
       label(FOR_WHOM, r.for_whom), label(ANDROID, r.has_android), fmtDate(r.created)]
       .join(' ').toLowerCase();
   }
@@ -512,6 +536,19 @@
     list.forEach(function (r) {
       var tr = el('tr');
       tr.appendChild(el('td', 'date', fmtDate(r.created)));
+      var tdi = el('td', 'int', interestsLabel(r));
+      if (r.added.length) {
+        tdi.appendChild(el('br'));
+        tdi.appendChild(el('span', 'muted', 'Pidió después: ' + addedLabel(r) +
+          (r.addedAt ? ' (' + r.addedAt.toLocaleDateString('es-ES') + ')' : '')));
+        var drop = el('button', 'btn btn-small btn-drop', 'Quitar');
+        drop.type = 'button';
+        drop.setAttribute('aria-label', 'Quitar «Pidió después» de ' + who(r));
+        drop.addEventListener('click', function () { dropRequests(r, drop); });
+        tdi.appendChild(el('br'));
+        tdi.appendChild(drop);
+      }
+      tr.appendChild(tdi);
       tr.appendChild(el('td', 'email', r.email || '—'));
       var tdp = el('td', 'phone');
       if (r.phone) {
@@ -563,6 +600,23 @@
     } catch (e) {
       if (e instanceof AuthError) { await logout('expired'); return; }
       msg('No se pudo conectar para borrar. Prueba otra vez.', 'error');
+    }
+    await load({ keepMsg: true });
+  }
+
+  // Lo que «pidió después» lo puede pedir cualquiera que sepa su correo o su teléfono.
+  // Si al escribirle dice que no lo pidió, se quita y su alta sigue igual.
+  async function dropRequests(r, btn) {
+    if (!window.confirm('¿Quitar «Pidió después: ' + addedLabel(r) + '» de ' + who(r) + '?\n\nSu alta sigue en la lista.')) return;
+    btn.disabled = true;
+    try {
+      var res = await rpc('waitlist_admin_drop_requests', { p_id: r.id });
+      var n = await readJson(res);
+      if (res.ok && typeof n === 'number') msg(n > 0 ? 'Quitado «Pidió después» de ' + who(r) + '.' : 'No había nada que quitar.', 'ok');
+      else msg('No se pudo quitar (error ' + res.status + ').', 'error');
+    } catch (e) {
+      if (e instanceof AuthError) { await logout('expired'); return; }
+      msg('No se pudo conectar. Prueba otra vez.', 'error');
     }
     await load({ keepMsg: true });
   }
@@ -622,14 +676,18 @@
     return '"' + s.replace(/"/g, '""') + '"';
   }
 
+  function csvDate(d) {
+    return dayKey(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
   function downloadCsv() {
     if (!rows.length) { msg('No hay datos que descargar todavía.', 'error'); return; }
-    var head = ['Fecha', 'Correo', 'Teléfono', 'Prefiere', 'Nombre', 'Provincia', 'Para quién', 'Android', 'Fuente'];
+    var head = ['Fecha', 'Le interesa', 'Pidió después', 'Pidió después el', 'Correo', 'Teléfono', 'Prefiere', 'Nombre', 'Provincia', 'Para quién', 'Android', 'Fuente'];
     var lines = [head.map(csvCell).join(';')];
     rows.forEach(function (r) {
       lines.push([
-        dayKey(r.created) + ' ' + String(r.created.getHours()).padStart(2, '0') + ':' + String(r.created.getMinutes()).padStart(2, '0'),
-        r.email, fmtPhone(r.phone), r.contact_pref ? label(CONTACT, r.contact_pref) : '', r.name, r.province,
+        csvDate(r.created),
+        interestsLabel(r), addedLabel(r), r.addedAt ? csvDate(r.addedAt) : '', r.email, fmtPhone(r.phone), r.contact_pref ? label(CONTACT, r.contact_pref) : '', r.name, r.province,
         r.for_whom ? label(FOR_WHOM, r.for_whom) : '',
         r.has_android ? label(ANDROID, r.has_android) : '',
         r.source
@@ -644,7 +702,7 @@
     a.click();
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-    msg('Descargado el CSV con ' + fmtInt(rows.length) + ' personas. Guárdalo en un sitio seguro.', 'ok');
+    msg('Descargado el CSV con ' + fmtInt(rows.length) + ' personas. Guárdalo en un sitio seguro y bórralo cuando hayas escrito a todos (como mucho, a los 12 meses).', 'ok');
   }
 
   // ---------- Arranque ----------

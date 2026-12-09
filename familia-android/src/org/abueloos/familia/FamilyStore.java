@@ -235,7 +235,9 @@ final class FamilyStore {
 
     /** The phone shows the first three contacts of the list on its home screen. is_speed_dial is unused. */
     List<Models.Contact> speedDialFor(String elderId) {
-        List<Models.Contact> all = contactsFor(elderId);
+        // Numbers still waiting for the family's approval are skipped by her phone.
+        List<Models.Contact> all = new ArrayList<>();
+        for (Models.Contact c : contactsFor(elderId)) if (c.approved) all.add(c);
         return new ArrayList<>(all.subList(0, Math.min(3, all.size())));
     }
 
@@ -369,6 +371,53 @@ final class FamilyStore {
         // Taken out before sending so edits made meanwhile are kept for the next push.
         JSONObject fields = pendingElderFields.remove(elderId);
         if (fields == null || fields.length() == 0) return;
+        // URGENCIA's contact goes in a PATCH of its own: if the cloud refuses it (the contact was
+        // deleted on another device), the other settings must still land.
+        if (fields.has(HomeV2.COL_URGENT) && fields.length() > 1) {
+            JSONObject rest = new JSONObject();
+            JSONObject urgent = new JSONObject();
+            Iterator<String> it = fields.keys();
+            try {
+                while (it.hasNext()) {
+                    String k = it.next();
+                    (HomeV2.COL_URGENT.equals(k) ? urgent : rest).put(k, fields.opt(k));
+                }
+            } catch (JSONException ignored) {
+                // NaN only
+            }
+            sendElderFields(elderId, rest);
+            sendElderFields(elderId, urgent);
+            return;
+        }
+        sendElderFields(elderId, fields);
+    }
+
+    /**
+     * True when a refused URGENCIA contact should be dropped instead of sent again: it is no longer
+     * one of this grandparent's contacts here (deleted, or moved to another grandparent). A
+     * contact still here may be waiting for its own upload, so it is retried.
+     */
+    private boolean urgentContactGone(String elderId, JSONObject fields) {
+        if (fields.length() != 1 || !fields.has(HomeV2.COL_URGENT) || fields.isNull(HomeV2.COL_URGENT)) return false;
+        Models.Contact c = contact(fields.optString(HomeV2.COL_URGENT, ""));
+        return c == null || !c.elderId.equals(elderId);
+    }
+
+    /** URGENCIA goes back to face 1 here when the contact the cloud refused is still the chosen one. */
+    private void dropUrgentContact(String elderId, JSONObject fields) {
+        Models.Elder e = elder(elderId);
+        if (e != null && fields.optString(HomeV2.COL_URGENT, "").equals(HomeV2.urgentContactId(e))) {
+            try {
+                e.extras.put(HomeV2.COL_URGENT, JSONObject.NULL);
+            } catch (JSONException ignored) {
+                // never for NULL
+            }
+        }
+        showToast("La persona elegida para Urgencia ya no está en sus contactos. Urgencia llamará a la cara 1.",
+                TOAST_WARNING);
+    }
+
+    private void sendElderFields(String elderId, JSONObject fields) {
         markInFlight(elderId, fields);
         String url = supabaseUrl, key = supabaseKey;
         String body = fields.toString();
@@ -376,6 +425,12 @@ final class FamilyStore {
                 result -> {
                     Models.Outcome outcome = result != null ? result : Models.Outcome.failed("error inesperado.");
                     clearInFlight(elderId, fields);
+                    if (outcome.isFailed() && urgentContactGone(elderId, fields)) {
+                        dropUrgentContact(elderId, fields);
+                        scheduleSave();
+                        notifyOnly();
+                        return;
+                    }
                     if (outcome.isFailed()) {
                         JSONObject again = pendingElderFields.get(elderId);
                         if (again == null) {
@@ -479,15 +534,17 @@ final class FamilyStore {
     // Contacts
 
     /**
-     * Adds a new contact or replaces the one with the same id. photo (may be null) stays on this
-     * device. A new contact goes to the end of the list.
+     * Adds a new contact or replaces the one with the same id. photo (may be null) is kept on this
+     * device and, with a connected cloud, sent to her phone. A new contact goes to the end of the list.
      */
     void saveContact(Models.Contact contact, Bitmap photo) {
         Models.Contact c = contact.copy();
         c.isSample = false;
+        keepStorePhotoFields(c, contact(c.id));
         if (photo != null) {
             storeImage(photo, "contact-" + c.id);
             c.hasPhoto = true;
+            PhotoOutbox.get(app).setPhoto(this, PhotoRules.KIND_CONTACTS, c.id, c.elderId, c.photoObject, photo);
         }
         int i = indexOfContact(c.id);
         if (i >= 0) {
@@ -502,6 +559,41 @@ final class FamilyStore {
         upsertRow(T_CONTACTS, c.id, payloadOrNull(c), "Contacto «" + c.name + "» guardado", nameOf(c.elderId), true);
     }
 
+    /** Lets her phone use a number she dictated by voice. */
+    void approveContact(String id) {
+        Models.Contact c = contact(id);
+        if (c == null) return;
+        c.approved = true;
+        if ("Propuesto por voz".equals(c.relation)) c.relation = "";
+        changed();
+        upsertRow(T_CONTACTS, c.id, payloadOrNull(c), "Contacto «" + c.name + "» aprobado", nameOf(c.elderId), true);
+    }
+
+    // ---- Voice assistant alerts (fall, feeling ill, lost, scam) ----------------------------
+
+    private final List<Models.ElderAlert> alerts = new ArrayList<>();
+    /** Marked seen here; kept so a refresh that started before the PATCH does not bring them back. */
+    private final Set<String> seenAlerts = new HashSet<>();
+
+    List<Models.ElderAlert> alertsFor(String elderId) {
+        List<Models.ElderAlert> out = new ArrayList<>();
+        for (Models.ElderAlert al : alerts) if (al.elderId.equals(elderId)) out.add(al);
+        return out;
+    }
+
+    void markAlertSeen(String alertId) {
+        seenAlerts.add(alertId);
+        for (Iterator<Models.ElderAlert> it = alerts.iterator(); it.hasNext(); ) {
+            if (it.next().id.equals(alertId)) it.remove();
+        }
+        changed();
+        if (!isCloudConfigured()) return;
+        String url = supabaseUrl, key = supabaseKey;
+        String body = "{\"seen_at\":\"" + java.time.Instant.now().toString() + "\"}";
+        background(() -> sendBlocking(url, key, "PATCH", "elder_alerts?id=eq." + CloudClient.enc(alertId),
+                body, null, false), outcome -> { });
+    }
+
     void deleteContacts(List<String> ids) {
         List<Models.Contact> removed = new ArrayList<>();
         for (Models.Contact c : contacts) if (ids.contains(c.id)) removed.add(c);
@@ -511,6 +603,7 @@ final class FamilyStore {
         List<String> remote = new ArrayList<>();
         for (Models.Contact c : removed) {
             removeImage("contact-" + c.id);
+            PhotoOutbox.get(app).rowRemoved(this, PhotoRules.KIND_CONTACTS, c.id, c.elderId, c.photoObject);
             pendingUpserts.remove(T_CONTACTS + "|" + c.id);
             if (!c.isSample) remote.add(c.id);
         }
@@ -559,13 +652,18 @@ final class FamilyStore {
     // ==========================================================================================
     // Reminders
 
-    /** Adds a new reminder or replaces the one with the same id. boxPhoto (may be null) stays here. */
+    /**
+     * Adds a new reminder or replaces the one with the same id. boxPhoto (may be null) is kept here
+     * and, with a connected cloud, sent to her phone.
+     */
     void saveReminder(Models.Reminder reminder, Bitmap boxPhoto) {
         Models.Reminder r = reminder.copy();
         r.isSample = false;
+        keepStorePhotoFields(r, reminder(r.id));
         if (boxPhoto != null) {
             storeImage(boxPhoto, "box-" + r.id);
             r.hasBoxPhoto = true;
+            PhotoOutbox.get(app).setPhoto(this, PhotoRules.KIND_REMINDERS, r.id, r.elderId, r.photoObject, boxPhoto);
         }
         int i = -1;
         for (int k = 0; k < reminders.size(); k++) if (reminders.get(k).id.equals(r.id)) i = k;
@@ -584,6 +682,7 @@ final class FamilyStore {
         List<String> remote = new ArrayList<>();
         for (Models.Reminder r : removed) {
             removeImage("box-" + r.id);
+            PhotoOutbox.get(app).rowRemoved(this, PhotoRules.KIND_REMINDERS, r.id, r.elderId, r.photoObject);
             pendingUpserts.remove(T_REMINDERS + "|" + r.id);
             if (!r.isSample) remote.add(r.id);
         }
@@ -1011,8 +1110,12 @@ final class FamilyStore {
         background(() -> fetchAll(url, key, deletes, upserts), res -> {
             refreshing = false;
             if (url.equals(supabaseUrl) && key.equals(supabaseKey)) {
+                boolean wasOk = cloudState == CLOUD_OK;
                 if (res != null) applyRefresh(res);
                 else setFailed("error inesperado.");
+                // Back after a failure (or first answer since start): photos waiting for the network go now.
+                if (!wasOk && cloudState == CLOUD_OK) PhotoOutbox.get(app).cloudBack(this);
+                else PhotoOutbox.get(app).kick(this);
             }
             // else: the cloud was changed or disconnected meanwhile; this answer is stale.
             if (fingerprint().equals(before)) {
@@ -1049,7 +1152,7 @@ final class FamilyStore {
         final Set<String> deletesDone = new HashSet<>();
         final Set<String> upsertsDone = new HashSet<>();
         String error;
-        CloudClient.Response elders, telemetry, reminders, contacts, geofences;
+        CloudClient.Response elders, telemetry, reminders, contacts, geofences, alerts;
         final List<String> ids = new ArrayList<>();
     }
 
@@ -1104,6 +1207,9 @@ final class FamilyStore {
         res.contacts = CloudClient.request(url, key, "GET",
                 "elder_contacts?elder_id=" + ids + "&order=sort_order.asc", null, null);
         res.geofences = CloudClient.request(url, key, "GET", "elder_geofences?elder_id=" + ids, null, null);
+        // Voice assistant alerts not yet marked seen (a missing table just means none).
+        res.alerts = CloudClient.request(url, key, "GET",
+                "elder_alerts?elder_id=" + ids + "&seen_at=is.null&order=created_at.desc&limit=20", null, null);
         if (!res.telemetry.ok()) res.error = "HTTP " + res.telemetry.status + " al leer el estado.";
         else if (!res.reminders.ok()) res.error = listError(res.reminders, "las medicinas");
         else if (!res.contacts.ok()) res.error = listError(res.contacts, "los contactos");
@@ -1167,6 +1273,21 @@ final class FamilyStore {
         if (res.contacts != null && res.contacts.ok()) mergeContacts(res.contacts.rows(), cloudIds);
         // 5. Quiet places
         if (res.geofences != null && res.geofences.ok()) mergeGeofences(res.geofences.rows(), cloudIds);
+        // 6. Voice assistant alerts
+        if (res.alerts != null && res.alerts.ok()) {
+            alerts.clear();
+            JSONArray alertRows = res.alerts.rows();
+            for (int i = 0; i < alertRows.length(); i++) {
+                JSONObject row = CloudClient.Response.row(alertRows, i);
+                Models.ElderAlert al = new Models.ElderAlert();
+                al.id = str(row, "id", "");
+                al.elderId = str(row, "elder_id", "");
+                al.kind = str(row, "kind", "otro");
+                al.message = str(row, "message", "");
+                al.createdAt = Models.parseTimestamp(str(row, "created_at", ""));
+                if (!al.id.isEmpty() && !seenAlerts.contains(al.id)) alerts.add(al);
+            }
+        }
 
         if (res.error != null) setFailed(res.error);
         else setOk();
@@ -1203,6 +1324,7 @@ final class FamilyStore {
             e.doctorWindowUntil = row.isNull("doctor_window_until") ? 0
                     : Models.parseTimestamp(row.optString("doctor_window_until", ""));
         }
+        HomeV2.mergeCloudRow(e, row, blocked);
     }
 
     /**
@@ -1270,6 +1392,7 @@ final class FamilyStore {
             r.isFastingAlert = row.optBoolean("is_fasting_alert", false);
             r.confirmedDate = confirmed;
             r.isSample = false;
+            PhotoOutbox.get(app).adoptCloud(this, PhotoRules.KIND_REMINDERS, r.id, r.elderId, r.photoObject, str(row, "pillbox_photo_url", ""));
         }
         // Switched off or deleted by another family member (or the phone): gone here too.
         for (Iterator<Models.Reminder> it = reminders.iterator(); it.hasNext(); ) {
@@ -1304,7 +1427,11 @@ final class FamilyStore {
             c.isSpeedDial = row.optBoolean("is_speed_dial", false);
             c.autoAnswer = row.optBoolean("auto_answer", false);
             c.sortOrder = row.optInt("sort_order", 99);
+            c.approved = row.optBoolean("approved", true);
+            c.approvedKnown = row.has("approved");
+            c.avatarIndex = row.isNull("avatar_index") ? -1 : row.optInt("avatar_index", -1);
             c.isSample = false;
+            PhotoOutbox.get(app).adoptCloud(this, PhotoRules.KIND_CONTACTS, c.id, c.elderId, c.photoObject, str(row, "photo_url", ""));
         }
         for (Iterator<Models.Contact> it = contacts.iterator(); it.hasNext(); ) {
             Models.Contact c = it.next();
@@ -1358,7 +1485,7 @@ final class FamilyStore {
         return r != null && r.hasBoxPhoto ? image("box-" + r.id) : null;
     }
 
-    private File imageFile(String key) {
+    File imageFile(String key) {
         File dir = new File(app.getFilesDir(), "images");
         if (!dir.exists()) dir.mkdirs();
         return new File(dir, key.replaceAll("[^A-Za-z0-9_.-]", "_") + ".jpg");
@@ -1388,6 +1515,122 @@ final class FamilyStore {
         imageCache.remove(key);
         File f = imageFile(key);
         if (f.exists()) f.delete();
+    }
+
+    // ---- Photo sync (PhotoOutbox) ------------------------------------------------------------
+
+    /**
+     * An editor's copy brings the photo fields it had when it opened; the store's are newer (a
+     * send, an adoption or «Quitar foto» may have happened meanwhile), so they win.
+     */
+    private static void keepStorePhotoFields(Models.Contact edited, Models.Contact live) {
+        if (live == null) return;
+        edited.hasPhoto = live.hasPhoto;
+        edited.photoObject = live.photoObject;
+    }
+
+    private static void keepStorePhotoFields(Models.Reminder edited, Models.Reminder live) {
+        if (live == null) return;
+        edited.hasBoxPhoto = live.hasBoxPhoto;
+        edited.photoObject = live.photoObject;
+    }
+
+    private static String imageKey(String kind, String rowId) {
+        return (PhotoRules.KIND_CONTACTS.equals(kind) ? "contact-" : "box-") + rowId;
+    }
+
+    /** The photo path this device knows for a row; null when the row is gone. */
+    String photoObjectOf(String kind, String rowId) {
+        if (PhotoRules.KIND_CONTACTS.equals(kind)) {
+            Models.Contact c = contact(rowId);
+            return c == null ? null : c.photoObject;
+        }
+        Models.Reminder r = reminder(rowId);
+        return r == null ? null : r.photoObject;
+    }
+
+    /** The cloud now holds path for this row (linked by this device). */
+    void setPhotoObject(String kind, String rowId, String path) {
+        String v = path == null ? "" : path;
+        if (PhotoRules.KIND_CONTACTS.equals(kind)) {
+            Models.Contact c = contact(rowId);
+            if (c == null || v.equals(c.photoObject)) return;
+            c.photoObject = v;
+        } else {
+            Models.Reminder r = reminder(rowId);
+            if (r == null || v.equals(r.photoObject)) return;
+            r.photoObject = v;
+        }
+        changed();
+    }
+
+    /** Another device's photo for this row, downloaded to jpeg: it becomes the local copy. */
+    void applyCloudPhoto(String kind, String rowId, String path, File jpeg) {
+        String key = imageKey(kind, rowId);
+        File target = imageFile(key);
+        if (!jpeg.renameTo(target)) {
+            jpeg.delete();
+            return;
+        }
+        imageCache.remove(key);
+        if (PhotoRules.KIND_CONTACTS.equals(kind)) {
+            Models.Contact c = contact(rowId);
+            if (c == null) return;
+            c.hasPhoto = true;
+            c.photoObject = path;
+        } else {
+            Models.Reminder r = reminder(rowId);
+            if (r == null) return;
+            r.hasBoxPhoto = true;
+            r.photoObject = path;
+        }
+        changed();
+    }
+
+    /** Another device removed this row's photo: the local copy goes too. */
+    void clearCloudPhoto(String kind, String rowId) {
+        removeImage(imageKey(kind, rowId));
+        if (PhotoRules.KIND_CONTACTS.equals(kind)) {
+            Models.Contact c = contact(rowId);
+            if (c == null) return;
+            c.hasPhoto = false;
+            c.photoObject = "";
+        } else {
+            Models.Reminder r = reminder(rowId);
+            if (r == null) return;
+            r.hasBoxPhoto = false;
+            r.photoObject = "";
+        }
+        changed();
+    }
+
+    /** «Quitar foto»: removed here now, and from the cloud and her phone through the outbox. */
+    void removePhoto(String kind, String rowId) {
+        String elderId;
+        String oldPath;
+        if (PhotoRules.KIND_CONTACTS.equals(kind)) {
+            Models.Contact c = contact(rowId);
+            if (c == null) return;
+            elderId = c.elderId;
+            oldPath = c.photoObject;
+            c.hasPhoto = false;
+            c.photoObject = "";
+        } else {
+            Models.Reminder r = reminder(rowId);
+            if (r == null) return;
+            elderId = r.elderId;
+            oldPath = r.photoObject;
+            r.hasBoxPhoto = false;
+            r.photoObject = "";
+        }
+        removeImage(imageKey(kind, rowId));
+        changed();
+        PhotoOutbox.get(app).clearPhoto(this, kind, rowId, elderId, oldPath);
+    }
+
+    /** Photo sync state changed (a job, the album list, a thumbnail): the screens redraw. */
+    void photosChanged() {
+        changed();
     }
 
     static Bitmap scaleToFit(Bitmap b, int maxSide) {

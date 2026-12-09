@@ -162,6 +162,13 @@ struct ReminderEditor: View {
     @State private var boxImage: UIImage?
     @StateObject private var recorder = VoiceRecorder()
 
+    /// «Quitar foto»: removed in the store; saveReminder then keeps the store's state.
+    private func removeBoxPhoto() {
+        if store.reminders.contains(where: { $0.id == reminder.id }) { store.removePhoto(.reminders, rowId: reminder.id) }
+        boxItem = nil
+        boxImage = nil
+    }
+
     private let suggestions = ["Pastilla de la tensión", "Pastilla del azúcar", "Sintrom", "Gotas de los ojos", "Análisis de sangre"]
 
     var body: some View {
@@ -212,11 +219,19 @@ struct ReminderEditor: View {
                             }
                         }
                     }
+                    let stored = store.reminders.first { $0.id == reminder.id }
+                    if boxImage != nil || stored?.hasBoxPhoto == true || stored?.photoObject != nil {
+                        PhotoStatusView(kind: .reminders, rowId: reminder.id, elderId: reminder.elderId,
+                                        picked: boxImage != nil,
+                                        removeTitle: PhotoCopy.removeBoxTitle,
+                                        removeMessage: PhotoCopy.removeBoxMessage,
+                                        onRemove: removeBoxPhoto)
+                    }
                     VoiceRecorderRow(recorder: recorder)
                 } header: {
                     Text("Ayudas (opcional)")
                 } footer: {
-                    Text("La foto y tu voz se guardan en este iPhone. Todavía no se envían a su móvil: allí oirá la voz del móvil.")
+                    Text(PhotoCopy.boxFooter)
                 }
 
                 if !isNew {

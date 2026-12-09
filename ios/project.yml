@@ -30,3 +30,42 @@ targets:
         NSCameraUsageDescription: "Haz una foto a la caja de la medicina para que la reconozcan al instante."
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        # App Store export compliance: only standard HTTPS, so no non-exempt encryption.
+        ITSAppUsesNonExemptEncryption: false
+        # Lets plain http reach local addresses (IP literals such as 127.0.0.1, .local and
+        # unqualified host names), for the local Supabase stack in development. Internet hosts
+        # stay https-only, and photo sync's own http is limited further by PhotoRules.isAllowedBase.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # iPhone only: portrait-only iPad apps are rejected at upload (multitasking rule).
+        TARGETED_DEVICE_FAMILY: "1"
+  AbueloOSFamiliaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: AbueloOSFamilia
+    settings:
+      base:
+        # The project sets PRODUCT_NAME for every target; the test bundle needs its own.
+        PRODUCT_NAME: AbueloOSFamiliaTests
+        PRODUCT_BUNDLE_IDENTIFIER: org.abueloos.familiaTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/AbueloOSFamilia.app/AbueloOSFamilia
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  AbueloOSFamilia:
+    build:
+      targets:
+        AbueloOSFamilia: all
+        AbueloOSFamiliaTests: [test]
+    test:
+      config: Debug
+      targets:
+        - AbueloOSFamiliaTests

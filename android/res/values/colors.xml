@@ -1,60 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Warm tactile senior palette: pure white physical keys over soft slate tray, color-coded action pills. -->
+<!-- UI v2 colour tokens (spec §4.1). Java never hardcodes a colour: every one is getColor(R.color.x). -->
 <resources>
-    <color name="page">#DFE6EE</color>
-    <color name="card">#FFFFFF</color>
-    <color name="card_border">#94A3B8</color>
-    <color name="ink">#020617</color>
-    <color name="ink_muted">#334155</color>
-    <color name="accent">#0369A1</color>
-    <color name="pressed">#330369A1</color>
+    <color name="page">#FAF8F5</color>
+    <color name="ink">#0F172A</color>
 
-    <!-- Color-coded physical button themes (Pill + 3D Bezel) -->
-    <color name="call_green">#15803D</color>
-    <color name="call_green_dark">#14532D</color>
-    <color name="call_green_bg">#DCFCE7</color>
-    <color name="whatsapp_green">#128C7E</color>
-    <color name="whatsapp_green_dark">#075E54</color>
-    <color name="on_green">#FFFFFF</color>
-
-    <color name="amber">#B45309</color>
-    <color name="amber_bg">#FEF3C7</color>
-    <color name="amber_ink">#451A03</color>
-
-    <color name="photos_blue">#0369A1</color>
-    <color name="photos_blue_dark">#0C4A6E</color>
-
-    <color name="camera_slate">#1E293B</color>
-    <color name="camera_slate_dark">#0F172A</color>
-
-    <color name="radio_warm">#9A3412</color>
-    <color name="radio_warm_dark">#7C2D12</color>
-
-    <color name="bank_navy">#1D4ED8</color>
-    <color name="bank_navy_dark">#1E3A8A</color>
-
-    <color name="warn_bg">#FEF08A</color>
-    <color name="warn_border">#CA8A04</color>
-    <color name="warn_ink">#422006</color>
-
-    <color name="danger">#DC2626</color>
-    <color name="danger_dark">#991B1B</color>
-    <color name="danger_bg">#FEE2E2</color>
-    <color name="on_danger">#FFFFFF</color>
-
+    <!-- Text and scrims over the photo on the lock wallpaper. -->
     <color name="on_photo">#FFFFFF</color>
     <color name="photo_text_shadow">#99000000</color>
-    <color name="scrim_top">#66000000</color>
     <color name="scrim_mid">#10000000</color>
-    <color name="scrim_bottom">#D9020617</color>
     <color name="splash_scrim_bottom">#E6020617</color>
     <color name="lock_clock_scrim">#99020617</color>
-    <color name="band">#0F172A</color>
-    <color name="band_soft">#1E293B</color>
-    <color name="on_band">#FFFFFF</color>
-    <color name="band_accent">#FDE68A</color>
-    <color name="band_ok">#86EFAC</color>
-    <color name="message_bg">#F2020617</color>
-    <color name="on_message">#FFFFFF</color>
-    <color name="progress_track">#40FFFFFF</color>
+
+    <!-- Key, state and surface tokens. -->
+    <color name="surface">#FFFFFF</color>
+    <color name="night">#0B1220</color>
+    <color name="ink_soft">#334155</color>
+    <color name="on_night">#FFFFFF</color>
+    <color name="night_accent">#FDE68A</color>
+    <color name="night_ok">#BBF7D0</color>
+    <color name="battery_low_on_night">#FCD34D</color>
+    <color name="action_go">#166534</color>
+    <color name="action_go_lip">#052E16</color>
+    <color name="action_open">#1E40AF</color>
+    <color name="action_open_lip">#172554</color>
+    <color name="action_stop">#991B1B</color>
+    <color name="action_stop_lip">#450A0A</color>
+    <color name="on_action">#FFFFFF</color>
+    <color name="ring_go_on_night">#4ADE80</color>
+    <color name="ring_stop_on_night">#F87171</color>
+    <color name="lip_neutral_on_night">#CBD5E1</color>
+    <color name="ring_on_night">#E2E8F0</color>
+    <color name="rule_on_night">#334155</color>
+    <color name="connecting_face">#334155</color>
+    <color name="selected_edge">#166534</color>
+    <color name="disabled_face">#F1F5F9</color>
+    <color name="disabled_text">#475569</color>
+    <color name="disabled_edge">#64748B</color>
+    <color name="attention_bg">#FDE68A</color>
+    <color name="attention_ink">#451A03</color>
+    <color name="attention_edge">#78350F</color>
+    <color name="energy_bg">#FED7AA</color>
+    <color name="energy_edge">#7C2D12</color>
+    <color name="ok_bg">#DCFCE7</color>
+    <color name="ok_ink">#14532D</color>
+    <color name="info_bg">#DBEAFE</color>
+    <color name="info_ink">#1E3A8A</color>
+    <color name="danger_soft_bg">#FEE2E2</color>
+    <color name="danger_soft_ink">#7F1D1D</color>
+    <color name="avatar_1">#1E40AF</color>
+    <color name="avatar_2">#166534</color>
+    <color name="avatar_3">#9A3412</color>
+    <color name="avatar_4">#6B21A8</color>
+    <color name="avatar_5">#92400E</color>
+    <color name="scrim">#CC0B1220</color>
 </resources>

@@ -1,17 +1,22 @@
 -- ============================================================================
--- AbueloOS: lista de espera del teléfono ya preparado
+-- AbueloOS: lista de espera de AbueloOS Plus y del teléfono ya preparado
 --
 -- Pega este script entero en el SQL Editor de un proyecto NUEVO de Supabase y
 -- pulsa "Run". Se puede ejecutar varias veces sin romper nada (idempotente).
 --
 -- Qué crea:
---   public.waitlist          una fila por persona: correo, teléfono o los dos
+--   public.waitlist          una fila por persona: correo, teléfono o los dos, y qué
+--                            le interesa (Plus, el móvil listo o los dos)
+--   public.waitlist_interest_requests  lo que pide después quien ya estaba apuntado
+--                            (por ejemplo, Plus además del móvil listo), sin tocar su fila
 --   public.waitlist_admins   correos que pueden ver la lista desde /admin/
 --   public.waitlist_attempts intentos de las últimas 24 h (para frenar abusos;
---                            sin IP: solo una huella cifrada que no se puede revertir)
+--                            sin la IP: solo una huella hecha con una sal secreta)
 --   public.join_waitlist()          apuntarse (la usa la web pública)
 --   public.waitlist_admin_list()    ver la lista (solo administradores)
 --   public.waitlist_admin_delete()  borrar a alguien (peticiones de baja)
+--   public.waitlist_admin_drop_requests()  quitar lo que alguien «pidió después»
+--   dos tareas de pg_cron   borran los intentos de más de 24 h y las altas de más de 12 meses
 --
 -- Seguridad: la web solo lleva la clave pública (anon / publishable). Esa clave
 -- NO puede leer ni tocar las tablas: solo puede llamar a estas funciones.
@@ -34,6 +39,9 @@ create table if not exists public.waitlist (
     for_whom        text check (for_whom in ('madre_padre', 'abuela_abuelo', 'otra_persona')),
     has_android     text check (has_android in ('usa_el_suyo', 'quiere_uno_nuevo', 'no_lo_se')),
     source          text check (char_length(source) <= 60),
+    interests       text[] not null default '{movil_listo}'
+                    check (cardinality(interests) between 1 and 2
+                           and interests <@ array['plus', 'movil_listo']::text[]),
     consent_at      timestamptz not null default now(),
     consent_version text not null,
     constraint waitlist_email_or_phone check (email is not null or phone is not null)
@@ -45,6 +53,11 @@ alter table public.waitlist add column if not exists phone text unique
 alter table public.waitlist add column if not exists contact_pref text
     check (contact_pref in ('correo', 'llamada', 'whatsapp'));
 alter table public.waitlist alter column email drop not null;
+-- La v3 añade qué le interesa a cada persona. Quien se apuntó antes lo hizo en la lista
+-- del móvil ya preparado, así que se queda con eso.
+alter table public.waitlist add column if not exists interests text[] not null default '{movil_listo}'
+    check (cardinality(interests) between 1 and 2
+           and interests <@ array['plus', 'movil_listo']::text[]);
 do $$
 begin
     if not exists (select 1 from pg_constraint
@@ -57,13 +70,29 @@ end;
 $$;
 
 comment on table public.waitlist is
-    'Lista de espera del teléfono AbueloOS ya preparado. Nadie paga nada hasta que esté listo.';
+    'Lista de espera de AbueloOS Plus y del teléfono ya preparado. Nadie paga nada hasta que esté listo.';
+comment on column public.waitlist.interests is
+    'Qué le interesa: plus (para un móvil que ya tiene), movil_listo (el teléfono ya preparado) o los dos.';
 comment on column public.waitlist.phone is
     'Teléfono en formato internacional (+34600111222). Los móviles españoles de 9 cifras se guardan con +34.';
 comment on column public.waitlist.consent_version is
-    'Versión del texto de consentimiento que aceptó la persona (p. ej. v2-2026-12).';
+    'Versión del texto de consentimiento que aceptó la persona (v2-2026-12: solo el móvil listo; v3-2026-12: Plus y móvil listo).';
 
 create index if not exists waitlist_created_at_idx on public.waitlist (created_at desc);
+
+-- Quien ya estaba apuntado y vuelve a apuntarse marcando algo que no tenía.
+-- Su fila no se toca (nadie puede cambiar los datos de otra persona); la petición se guarda
+-- aparte, con su fecha y la versión del aviso que aceptó. Se borra sola al borrar su fila.
+create table if not exists public.waitlist_interest_requests (
+    waitlist_id     uuid not null references public.waitlist (id) on delete cascade,
+    interest        text not null check (interest in ('plus', 'movil_listo')),
+    requested_at    timestamptz not null default now(),
+    consent_version text not null,
+    primary key (waitlist_id, interest)
+);
+
+comment on table public.waitlist_interest_requests is
+    'Lo que pidió después alguien que ya estaba en la lista. Cualquiera que sepa su correo o su teléfono puede pedirlo: confírmalo al escribirle.';
 
 create table if not exists public.waitlist_admins (
     email text primary key check (email = lower(email))
@@ -74,14 +103,17 @@ comment on table public.waitlist_admins is
 
 -- Nadie entra directamente a las tablas desde la web: ni anon ni authenticated.
 -- RLS activado y sin políticas = cerrado también si alguien añadiera permisos.
-alter table public.waitlist        enable row level security;
-alter table public.waitlist_admins enable row level security;
-revoke all on table public.waitlist        from public, anon, authenticated;
-revoke all on table public.waitlist_admins from public, anon, authenticated;
+alter table public.waitlist                    enable row level security;
+alter table public.waitlist_interest_requests enable row level security;
+alter table public.waitlist_admins            enable row level security;
+revoke all on table public.waitlist                    from public, anon, authenticated;
+revoke all on table public.waitlist_interest_requests from public, anon, authenticated;
+revoke all on table public.waitlist_admins            from public, anon, authenticated;
 
 -- Freno contra abusos. Cada intento guarda la hora y una huella de quien lo hace:
--- sha256(sal secreta + IP). La IP no se guarda y la sal no sale nunca de la base de datos.
--- Los intentos se borran solos a las 24 horas.
+-- sha256(sal secreta + IP). La IP no se guarda y la sal no sale nunca de la base de datos,
+-- pero quien tenga acceso a la base de datos podría llegar a la IP probando todas: es un dato
+-- seudonimizado, no anónimo. Por eso los intentos se borran al cabo de un día (sección 5).
 create table if not exists public.waitlist_salt (
     id   boolean primary key default true check (id),
     salt text not null default md5(gen_random_uuid()::text || clock_timestamp()::text)
@@ -107,8 +139,9 @@ revoke all on table public.waitlist_attempts from public, anon, authenticated;
 -- Hace falta un correo, un teléfono o los dos.
 -- "ok" también si el correo o el teléfono ya estaban apuntados: nunca se revela quién está en la lista.
 
--- La primera versión no tenía teléfono: se quita para que no queden dos funciones con el mismo nombre.
+-- Las versiones anteriores tenían otros parámetros: se quitan para que no queden dos funciones con el mismo nombre.
 drop function if exists public.join_waitlist(text, text, text, text, text, text, boolean, text);
+drop function if exists public.join_waitlist(text, text, text, text, text, text, text, text, boolean, text);
 
 create or replace function public.join_waitlist(
     p_email        text    default null,
@@ -120,7 +153,9 @@ create or replace function public.join_waitlist(
     p_has_android text    default null,
     p_source      text    default null,
     p_consent     boolean default false,
-    p_website     text    default null   -- campo trampa: las personas lo dejan vacío
+    p_website     text    default null,  -- campo trampa: las personas lo dejan vacío
+    p_interests   text[]  default null,  -- 'plus', 'movil_listo' o los dos; sin dato = la web antigua (móvil listo)
+    p_consent_version text default null  -- versión del aviso que vio; sin dato = v2-2026-12
 )
 returns text
 language plpgsql
@@ -141,6 +176,9 @@ declare
     v_hdrs     json;
     v_ip       text;
     v_client   text;
+    v_interests text[];
+    v_consent_version text;
+    v_inserted integer;
 begin
     -- Campo trampa relleno: es un robot. Decimos "ok" y no guardamos nada.
     if coalesce(btrim(p_website), '') <> '' then
@@ -155,7 +193,10 @@ begin
        or char_length(coalesce(p_province, '')) > 200
        or char_length(coalesce(p_source, '')) > 200
        or char_length(coalesce(p_for_whom, '')) > 40
-       or char_length(coalesce(p_has_android, '')) > 40 then
+       or char_length(coalesce(p_has_android, '')) > 40
+       or char_length(coalesce(p_consent_version, '')) > 20
+       or coalesce(cardinality(p_interests), 0) > 4
+       or exists (select 1 from unnest(p_interests) as i where char_length(i) > 20) then
         return 'invalid';
     end if;
 
@@ -260,13 +301,57 @@ begin
         return 'invalid';
     end if;
 
-    -- Una fila por correo y por teléfono. Si alguno ya estaba, no se toca nada:
+    -- Qué le interesa. La web antigua no lo manda: era la lista del móvil ya preparado.
+    -- La nueva manda uno o los dos, sin repetir y sin valores desconocidos.
+    if p_interests is null then
+        v_interests := array['movil_listo'];
+    else
+        select coalesce(array_agg(distinct i order by i), '{}')
+          into v_interests
+          from unnest(p_interests) as i;
+        if cardinality(v_interests) not between 1 and 2
+           or not (v_interests <@ array['plus', 'movil_listo']::text[]) then
+            return 'invalid';
+        end if;
+    end if;
+
+    v_consent_version := coalesce(nullif(btrim(p_consent_version), ''), 'v2-2026-12');
+    if v_consent_version not in ('v2-2026-12', 'v3-2026-12') then
+        return 'invalid';
+    end if;
+    -- El aviso v2 solo hablaba del móvil listo: para Plus hace falta haber visto el v3.
+    if 'plus' = any (v_interests) and v_consent_version <> 'v3-2026-12' then
+        return 'invalid';
+    end if;
+
+    -- Una fila por correo y por teléfono. Si alguno ya estaba, su fila no se toca:
     -- así nadie puede cambiar los datos de otra persona escribiendo su correo o su número.
     insert into public.waitlist
-           (email, phone, contact_pref, name, province, for_whom, has_android, source, consent_at, consent_version)
+           (email, phone, contact_pref, name, province, for_whom, has_android, source, interests,
+            consent_at, consent_version)
     values (v_email, v_phone, v_pref, v_name, v_province, v_for, v_android, coalesce(v_source, 'directo'),
-            now(), 'v2-2026-12')
+            v_interests, now(), v_consent_version)
     on conflict do nothing;
+    get diagnostics v_inserted = row_count;
+
+    -- Ya estaba apuntado: si ha marcado algo que su fila no tenía, se guarda aparte.
+    -- Lo demás que haya escrito ahora (otro nombre, otro teléfono...) no se guarda.
+    -- Solo con el aviso v3, que es el que explica que esto se guarda.
+    -- Si su fila se borra justo a la vez (baja o limpieza de 12 meses), no se guarda nada y
+    -- la respuesta sigue siendo "ok": un error aquí revelaría que estaba en la lista.
+    if v_inserted = 0 and v_consent_version = 'v3-2026-12' then
+        begin
+            insert into public.waitlist_interest_requests (waitlist_id, interest, consent_version)
+            select w.id, i, v_consent_version
+              from public.waitlist w
+             cross join unnest(v_interests) as i
+             where (w.email = v_email or w.phone = v_phone)
+               and not (i = any (w.interests))
+            on conflict do nothing;
+        exception when foreign_key_violation then
+            null;
+        end;
+    end if;
 
     return 'ok';
 end;
@@ -317,7 +402,16 @@ begin
                    'province',    w.province,
                    'for_whom',    w.for_whom,
                    'has_android', w.has_android,
-                   'source',      w.source
+                   'source',      w.source,
+                   'interests',   to_jsonb(w.interests),
+                   'added_interests', coalesce((
+                       select jsonb_agg(r.interest order by r.interest)
+                         from public.waitlist_interest_requests r
+                        where r.waitlist_id = w.id), '[]'::jsonb),
+                   'added_at', (
+                       select max(r.requested_at)
+                         from public.waitlist_interest_requests r
+                        where r.waitlist_id = w.id)
                ) order by w.created_at desc, w.id)
           from public.waitlist w
     ), '[]'::jsonb);
@@ -344,25 +438,78 @@ end;
 $$;
 
 
+-- Quita lo que alguien «pidió después» (por ejemplo, si al escribirle dice que no lo pidió él).
+-- Su alta sigue en la lista. Devuelve cuántas peticiones se han quitado.
+create or replace function public.waitlist_admin_drop_requests(p_id uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_count integer;
+begin
+    if not public.waitlist_is_admin() then
+        raise exception 'Esta cuenta no tiene acceso' using errcode = '42501';
+    end if;
+
+    delete from public.waitlist_interest_requests r where r.waitlist_id = p_id;
+    get diagnostics v_count = row_count;
+    return v_count;
+end;
+$$;
+
+
 -- 4. Permisos de las funciones -------------------------------------------------
 -- Por defecto Supabase deja ejecutar todo a todos: lo cerramos y abrimos solo lo justo.
 
-revoke all on function public.join_waitlist(text, text, text, text, text, text, text, text, boolean, text)
+revoke all on function public.join_waitlist(text, text, text, text, text, text, text, text, boolean, text, text[], text)
     from public, anon, authenticated;
 revoke all on function public.waitlist_is_admin()         from public, anon, authenticated;
 revoke all on function public.waitlist_admin_list()       from public, anon, authenticated;
 revoke all on function public.waitlist_admin_delete(uuid) from public, anon, authenticated;
+revoke all on function public.waitlist_admin_drop_requests(uuid) from public, anon, authenticated;
 
-grant execute on function public.join_waitlist(text, text, text, text, text, text, text, text, boolean, text)
+grant execute on function public.join_waitlist(text, text, text, text, text, text, text, text, boolean, text, text[], text)
     to anon, authenticated;
 grant execute on function public.waitlist_admin_list()       to authenticated;
 grant execute on function public.waitlist_admin_delete(uuid) to authenticated;
+grant execute on function public.waitlist_admin_drop_requests(uuid) to authenticated;
 
 -- Que la API vea los cambios ya mismo.
 notify pgrst, 'reload schema';
 
 
--- 5. Tu correo de administrador ------------------------------------------------
+-- 5. Limpieza automática ------------------------------------------------------
+-- Cumple lo que promete el aviso de privacidad sin depender de que te acuerdes:
+--   * cada hora se borran los intentos de más de 24 h (las huellas de IP);
+--   * cada noche se borran las altas de más de 12 meses (y con ellas lo que pidieron después).
+-- Usa pg_cron, que Supabase trae (Integrations > Cron). Volver a ejecutar el script
+-- solo pone al día las dos tareas. Si no se pueden crear aquí (no hay pg_cron, no está
+-- cargado o esta no es su base de datos), sale un aviso (NOTICE), el resto del script se
+-- aplica igual y tendrás que borrar a mano (ver el README).
+
+do $do$
+begin
+    if not exists (select 1 from pg_available_extensions where name = 'pg_cron')
+       or current_setting('cron.database_name', true) is distinct from current_database() then
+        raise notice 'Sin pg_cron en esta base de datos: no se han creado las tareas de limpieza.';
+        return;
+    end if;
+    begin
+        create extension if not exists pg_cron with schema pg_catalog;
+        perform cron.schedule('abueloos-lista-intentos-24h', '17 * * * *',
+            $job$delete from public.waitlist_attempts where at < now() - interval '24 hours'$job$);
+        perform cron.schedule('abueloos-lista-altas-12-meses', '23 3 * * *',
+            $job$delete from public.waitlist where created_at < now() - interval '12 months'$job$);
+    exception when others then
+        raise notice 'No se han podido crear las tareas de limpieza: %', sqlerrm;
+    end;
+end;
+$do$;
+
+
+-- 6. Tu correo de administrador ------------------------------------------------
 -- Quita los dos guiones del principio, pon TU correo y ejecuta solo esa línea.
 -- Debe ser el mismo correo con el que entrarás en /admin/.
 --

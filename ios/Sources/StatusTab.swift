@@ -13,11 +13,16 @@ struct StatusTab: View {
                 if !store.hasLiveData {
                     DemoNotice(showCloud: $showCloud)
                 }
+                ForEach(store.alerts(for: elder.id)) { alert in
+                    AlertCard(alert: alert)
+                }
                 StatusHero(elder: elder, live: store.isLive(elder), cloudOK: store.hasLiveData)
                 LocationCard(elder: elder, zones: store.geofences(for: elder.id),
                              demo: !store.isCloudConfigured && elder.telemetryIsSample,
                              cloudAnswering: store.hasLiveData)
                 CallCard(elder: elder)
+                ExpiredNoticesCard(elder: elder)
+                AlbumCard(elder: elder)
                 QuietPlacesCard(elder: elder, zones: store.geofences(for: elder.id), adding: $addingPlace)
             }
             .padding(16)
@@ -26,6 +31,41 @@ struct StatusTab: View {
         .background(Color(.systemGroupedBackground))
         .refreshable { await store.refresh() }
         .sheet(isPresented: $addingPlace) { AddPlaceSheet(elder: elder) }
+    }
+}
+
+/// Something worrying she told the voice assistant; "Visto" hides it for the whole family.
+struct AlertCard: View {
+    @EnvironmentObject var store: FamilyStore
+    let alert: ElderAlert
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.title2)
+                .foregroundStyle(Brand.danger)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(alert.title).font(.headline)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Visto") { store.markAlertSeen(alert) }
+                    .font(.footnote.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .tint(Brand.danger)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var detail: String {
+        let when = alert.createdAt.map { Fmt.relative($0) }
+        return [alert.message, when].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

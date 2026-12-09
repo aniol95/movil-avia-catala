@@ -11,7 +11,7 @@
 
 https://github.com/user-attachments/assets/cc6efa2a-49cb-4e83-a5f3-008a96c46759
 
-<sub>1 minuto enseñando cómo funciona, con capturas reales y datos de ejemplo. Música original. Si no se reproduce: [descargar el vídeo](docs/abueloos-promo.mp4).</sub>
+<sub>1 minuto enseñando cómo funciona, con capturas reales de una versión anterior de las pantallas y datos de ejemplo. Música original. Si no se reproduce: [descargar el vídeo](docs/abueloos-promo.mp4).</sub>
 
 AbueloOS convierte un Android normal en un teléfono sencillo para personas mayores:
 botones enormes con dibujos, las caras de la familia arriba, y nada que se pueda romper o desconfigurar.
@@ -22,9 +22,9 @@ AbueloOS Familia (iPhone o Android) deja a hijos y nietos ver cómo está y camb
 
 **¿Lo quieres ya preparado?** Si no te apetece montarlo tú, apúntate a la
 [lista de espera del móvil ya preparado](https://htsecurity.github.io/movil-abuelos/#lista) con tu correo o tu teléfono:
-no pagas nada ahora, te contactamos cuando esté listo y decides entonces. **¿Te atascas montándolo?** Abre un
-[issue](https://github.com/htsecurity/movil-abuelos/issues/new/choose) y te ayudamos. Los issues son públicos:
-no pongas en ellos tu correo, tu teléfono ni datos de tu familia.
+no pagas nada ahora, te contactamos cuando esté listo y decides entonces. **¿Te atascas montándolo?** Abre una
+[incidencia (*issue*)](https://github.com/htsecurity/movil-abuelos/issues/new/choose) y te ayudamos. Las incidencias
+son públicas: no pongas en ellas tu correo, tu teléfono ni datos de tu familia.
 
 ![AbueloOS en Android y AbueloOS Familia en iPhone](docs/capturas.jpg)
 
@@ -33,13 +33,17 @@ no pongas en ellos tu correo, tu teléfono ni datos de tu familia.
 **En su móvil (Android, AbueloOS)**
 
 - Pantalla de inicio con 3 caras de la familia (marcación directa) y botones grandes:
-  LLAMAR, FOTOS, CÁMARA, RADIO, WHATSAPP (si está instalado) y, si queda un hueco, AYUDA (llama al primer contacto).
-- Pulsación «anti-roce»: un botón solo responde si se aprieta de verdad (≥ 95 ms), con clic y vibración.
+  LLAMAR, WHATSAPP (si está instalado), FOTOS, PREGUNTAR, RADIO, CÁMARA, LUPA y, si la familia los activa,
+  MI BANCO y URGENCIA (cuenta atrás de 3 s con NO LLAMAR). Si no caben, sale MÁS COSAS con una segunda página.
+- PREGUNTAR: asistente por voz sin IA. Responde a la hora, el tiempo, las noticias, la radio, llamar a la familia,
+  las medicinas, la linterna, «¿dónde estoy?» y leer los avisos. Si dice que se ha caído, que se encuentra mal,
+  que se ha perdido o que le quieren estafar, avisa a la familia.
+- Pulsación «anti-roce»: un botón solo responde si se aprieta de verdad (≥ 55 ms), con clic y vibración.
 - Teléfono a pantalla completa con letra gigante; manos libres al contestar.
 - Si llama alguien de la familia marcado como «descolgar solo», lo anuncia en voz alta y descuelga.
 - Bloqueo opcional de números desconocidos y ocultos, con «espera al médico» (3 h sin bloqueo).
-- Avisos de medicinas a pantalla completa («¿Te la has tomado ya?»), con aviso suave después de una llamada.
-- Cámara de 2 botones, con lupa 3× y linterna para leer letra pequeña.
+- Avisos de medicinas a pantalla completa, con SÍ («ya me la he tomado») y AVÍSAME LUEGO, y aviso suave después de una llamada.
+- Cámara de 2 botones y LUPA para leer letra pequeña, de 2× a 6× con luz.
 - Radio de 4 emisoras con un solo toque.
 - Modo silencio automático en lugares marcados (misa, médico) y vuelta al sonido al salir.
 - Como «propietario del dispositivo» impide cambiar el idioma, poner modo avión, desinstalar apps o resetearlo.
@@ -51,22 +55,212 @@ no pongas en ellos tu correo, tu teléfono ni datos de tu familia.
 - Medicinas con su hora.
 - Botones de su pantalla (radio, banco, WhatsApp) con vista previa en directo.
 - Llamadas: manos libres, bloqueo de desconocidos, «espera al médico» y palabra secreta contra estafas.
+- Control a distancia: vincular la app con su móvil y, desde ella, abrir, ocultar o mostrar apps,
+  añadir o quitar botones de su pantalla (una app o una web) y actualizar la lista de apps.
 
 Los cambios hechos en la app de la familia llegan a su móvil en el siguiente sincronizado (cada 3 minutos).
 
-![AbueloOS Familia en Android: estado, contactos, medicinas y vista previa de su pantalla](docs/familia-android.jpg)
+![AbueloOS Familia en Android: contactos, medicinas y vista previa de su pantalla](docs/familia-android.jpg)
 
-## ¿No sabes programar?
+## Instalar AbueloOS gratis, pidiéndoselo a una IA
 
-Puedes configurarlo con ayuda de [freevibe](https://github.com/htsecurity/freevibe), un agente de IA para la terminal
-que funciona con modelos gratis, sin cuenta, sin clave y sin tarjeta. Ábrelo en la carpeta de este proyecto y pídele, por ejemplo,
-«ayúdame a compilar AbueloOS y preparar el móvil de mi abuela». Por defecto te pide permiso antes de cambiar archivos o ejecutar comandos.
+No hace falta saber programar. Le pides a una IA que lo instale y ella prepara AbueloOS en tu ordenador
+y lo pasa al móvil por el cable. Tú preparas el móvil y le das permiso en cada paso.
+
+> ⚠️ **Se borra todo lo del móvil.** Para instalar AbueloOS, el móvil tiene que estar restablecido de fábrica
+> y sin cuenta de Google. Antes, guarda las fotos, los contactos y lo que quieras conservar.
+
+> **Qué hemos probado.** El 9 de diciembre de 2026, después de varios ensayos, hicimos la prueba que cuenta esta página. Usamos
+> freevibe 0.3.0 con su modelo gratis, que en pantalla sale como «Muse Ember 1.1 gratis» y en cada tarjeta como
+> «lo pide: kilo › Muse Ember 1.1». Fue en un Mac que ya tenía Java, Python y las herramientas de Android, con un
+> emulador (un móvil de prueba dentro del ordenador) con Android 14, recién borrado y sin cuenta de Google. Usamos
+> una copia de este proyecto en el ordenador, no descargada de GitHub. En lo que usa la instalación (`android/` y
+> `scripts/`) era igual a este repositorio, salvo los comentarios de cuatro archivos de código y un número de ejemplo
+> de una prueba de `android/tools/`, que cambiamos después. Tenía versiones anteriores de esta página y de
+> [AGENTS.md](AGENTS.md). Desde que pulsamos Intro con la frase del paso 3 hasta el último «✓ Hecho» tardó menos
+> de 5 minutos (4 min 44 s). AbueloOS quedó como dueño del móvil y su pantalla de inicio salió
+> sola, sin tocar el móvil. No salió ningún error del modelo.
+>
+> Escribimos 3 cosas: la frase del paso 3; «sigue el README», después de decir «No» a una tarjeta; y «Sí, es el
+> emulator-5570.» cuando preguntó si era el móvil bueno (lo preguntó una vez). Las tarjetas las contestó un programa
+> nuestro: «1. Sí, confiar en esta carpeta y empezar»; «2. Sí, solo esta vez» en la única roja; «No» a una normal; y
+> «1. Sí» a las otras 6 (comprobar Java, Python, adb y `sdkmanager`, compilar, ver qué móvil había, comprobar que tenía
+> 0 cuentas, prepararlo y comprobar que AbueloOS era el dueño).
+>
+> **Lo que no siguió esta guía.** Dos respuestas de nuestro programa: una fue contra esta guía y la otra no la cubre.
+> La roja («✗ toca un archivo protegido; su
+> contenido iría al modelo») miraba si ya había `.env` y `android/keystore/` (aún no había), pero también ejecutaba
+> `adb devices -l` y buscaba las herramientas de Android en `$HOME/Library/Android/sdk`, fuera de la carpeta: según
+> esta guía era «1. No (recomendado)», y nuestro programa contestó «2. Sí, solo esta vez». La normal a la que dijo «No»
+> solo miraba («Buscar el SDK en la ruta de Homebrew que usa build.sh»): esta guía no dice qué hacer con una orden que
+> solo mira y no es uno de sus pasos, y nuestro programa dijo «No» por cómo estaba escrita la orden. Así que no
+> sabemos qué habría pasado contestando la roja como dice esta guía, ni contestando «Sí» a esa normal.
+>
+> **Lo que aún no está probado.** freevibe ya estaba instalado y configurado (no lo abrimos con `npx freevibe`), el
+> ordenador solo veía ese emulador, freevibe trabajaba dentro de un entorno de prueba nuestro que solo le dejaba usar
+> ese emulador (no le rechazó ninguna orden), encendimos su pantalla antes de empezar y las tarjetas no las contestó una persona.
+> El paso 1 no se probó, porque en el emulador ya viene hecho. Tampoco hemos probado un ordenador sin nada instalado,
+> Linux, Windows, un móvil de verdad ni Claude Code.
+
+### Qué necesitas
+
+- **Un ordenador.** En un Mac necesitas [Homebrew](https://brew.sh) (si no lo tienes, instálalo tú siguiendo su web:
+  te pedirá la contraseña del ordenador). Linux (Debian o Ubuntu) y Windows con WSL2 deberían funcionar, pero no los
+  hemos probado.
+- **[Node.js 22 o superior](https://nodejs.org)**, para abrir freevibe.
+- **Un cable USB** que pase datos (algunos cables solo cargan).
+- **El móvil de tu abuelo o abuela:** Android 9 o superior, restablecido de fábrica y **sin cuenta de Google**.
+- **La carpeta de AbueloOS en tu ordenador:** arriba en esta página, botón verde «Code» › «Download ZIP», y
+  descomprímelo. Si usas git: `git clone https://github.com/htsecurity/movil-abuelos.git`.
+- **Internet:** si a tu ordenador le faltan Java o las herramientas de Android, hay que descargarlos, y ocupan bastante.
+
+### 1. Prepara el móvil (esto lo haces tú)
+
+1. Restablece el móvil de fábrica desde Ajustes (el sitio exacto cambia según la marca; busca «restablecer»).
+2. Completa la bienvenida **sin añadir ninguna cuenta de Google**: salta ese paso. El wifi también puedes saltarlo.
+3. Activa las opciones de desarrollador: Ajustes › Información del teléfono › toca 7 veces «Número de compilación»
+   (el sitio cambia según la marca).
+4. Activa la «Depuración por USB» en Ajustes › Sistema › Opciones para desarrolladores.
+5. Conecta el móvil al ordenador con el cable. En el móvil saldrá «¿Permitir depuración USB?»: marca
+   **«Permitir siempre desde este ordenador»** y pulsa «Permitir». Si no sale ahora, saldrá cuando la IA se conecte
+   al móvil: márcalo entonces.
+
+### 2. Abre freevibe en la carpeta de AbueloOS
+
+[freevibe](https://github.com/htsecurity/freevibe) es un asistente de IA que trabaja en la terminal. Es **gratis**:
+sin cuenta, sin clave y sin tarjeta. Abre la Terminal (en el Mac: Aplicaciones › Utilidades › Terminal), escribe `cd `
+(con un espacio), arrastra la carpeta de AbueloOS a la ventana, pulsa Intro y luego escribe:
+
+```bash
+npx freevibe
+```
+
+La primera vez, npx pregunta si puede descargar freevibe («Ok to proceed?»): escribe `y` y pulsa Intro.
+Después freevibe pregunta si confías en la carpeta: elige «1. Sí, confiar en esta carpeta y empezar».
+(En la prueba freevibe ya estaba instalado y configurado; la primera vez puede enseñarte alguna pantalla más.)
+
+> **Ojo:** los modelos gratis pueden guardar lo que les envías (freevibe lo avisa en su primera pantalla).
+> No le escribas datos personales ni contraseñas.
+
+### 3. Pídeselo
+
+Escribe esta frase y pulsa Intro:
+
+> Instala AbueloOS en el móvil de mi abuela. Está conectado por USB.
+
+### 4. Dale permiso en cada paso
+
+freevibe lee los archivos de la carpeta sin preguntar, pero antes de ejecutar un comando te enseña una tarjeta con
+la orden entera, para qué la quiere («El modelo dice: «…»») y qué modelo la pide («lo pide: kilo › Muse Ember 1.1»).
+En la prueba pidió permiso para todos los comandos, también para los que solo miran. Se contesta con el número de
+la opción, o con las flechas e Intro; Esc es «No».
+
+- **Tarjeta normal** («Ejecutar comando»): si es un paso de esta guía o de [AGENTS.md](AGENTS.md), elige «1. Sí».
+  En la prueba unas ofrecían «1. Sí» y «2. No, y explicarle qué hacer distinto», y otras «1. Sí», «2. Sí, y no volver
+  a preguntar por «bash android/build.sh» en esta sesión» y «3. No, y explicarle qué hacer distinto».
+- **Tarjeta roja** («Ejecutar comando · ✗ PELIGROSO»). La que salió en la prueba dice
+  «✗ toca un archivo protegido; su contenido iría al modelo» y «Esta orden no se puede permitir para toda la sesión.»,
+  y ofrece «1. No (recomendado)», «2. Sí, solo esta vez» y «3. No, y explicarle qué hacer distinto».
+  - **Si quieres que lo haga todo solo**, elige **«2. Sí, solo esta vez»**, aunque ponga «No (recomendado)», solo si
+    se cumplen las tres cosas: el único motivo en rojo es «✗ toca un archivo protegido; su contenido iría al modelo»;
+    el archivo protegido es `.env` o la clave de firma (`android/keystore/`) de la carpeta de AbueloOS; y no se da
+    ninguno de los casos de «No» de aquí abajo. Ten en cuenta que, si la orden lee `.env`, la contraseña de tu clave
+    de firma puede llegar al modelo gratis, que puede guardarla.
+  - Elige **«1. No (recomendado)»** si la orden pide `sudo` o la contraseña del ordenador, si instala algo desde
+    internet, si toca archivos fuera de la carpeta de AbueloOS (aunque solo los mire), o si lee `.env` cuando ya lleva
+    las claves de la nube (después de [Conectar la nube](#conectar-la-nube)).
+  - Lee la orden entera: la línea roja no dice todo lo que hace la orden. En la prueba, la roja miraba `.env` y `android/keystore/`,
+    pero también `$HOME/Library/Android/sdk`, fuera de la carpeta: esa era «No».
+- Si eliges «No», freevibe se para (pone «rechazado» y «! Lo paraste tú.»). En la prueba, al escribirle
+  «sigue el README», leyó esta guía y siguió con el paso siguiente: compilar.
+
+Por el camino, según las instrucciones que le damos en [AGENTS.md](AGENTS.md):
+
+- Antes de preparar el móvil debería contarte qué cambia (en la prueba dijo que «quita la pantalla de bloqueo y
+  cambia ajustes del sistema») y preguntarte si el móvil conectado es el bueno, con su número de serie. En la prueba
+  lo preguntó una vez, así: «¿Me confirmas que sí, que es el emulator-5570, que ya has hecho lo de arriba sin cuenta
+  de Google, y que quieres que lo prepare?». Contesta «Sí, es el» y el número que te enseña (en la prueba, «Sí, es el
+  emulator-5570»), también si te lo pregunta otra vez. Si no es tu móvil, dile que no.
+- Hay cosas que solo puedes hacer tú, y debería pedírtelas: aceptar las licencias de Android en la terminal y,
+  en Linux, escribir la contraseña del ordenador. La IA no escribe contraseñas.
+
+freevibe pone «✓ Hecho» cada vez que termina su turno, también cuando te pregunta algo (en la prueba salió una vez
+a mitad): lee lo que pone encima y contesta.
+
+Los modelos gratis a veces se paran a medias o se niegan a dar un paso. Si te pregunta algo, contéstale.
+Si se para sin más, recuérdale lo que ya has hecho (por ejemplo, «el móvil ya tiene la depuración USB activada»)
+o dile «sigue el README», que es lo que le funcionó en nuestras pruebas.
+Si sale «Ningún proveedor pudo responder», espera un minuto y escribe «sigue» (en la prueba no salió).
+Si aun así no avanza, sigue los pasos a mano (más abajo) o abre una incidencia en
+[GitHub](https://github.com/htsecurity/movil-abuelos/issues/new/choose).
+
+### Qué hace la IA
+
+1. Si a tu ordenador le falta algo (Java, Python con Pillow o las herramientas de Android), debería instalarlo.
+   Esto no lo hemos probado en un ordenador sin nada instalado. En la prueba todas las tarjetas decían «máximo 2 min»
+   y no sabemos si una descarga larga se corta; si pasa, pídele que lo repita o instálalo tú siguiendo [Compilar](#compilar).
+2. **Compila** AbueloOS. La primera vez crea tu clave de firma en `android/keystore/` y guarda su contraseña
+   en `.env` (en el Mac es un archivo oculto: en el Finder, pulsa Cmd + Mayús + punto para verlo).
+   Guarda una copia de las dos: las actualizaciones tienen que firmarse con esa misma clave.
+3. **Lo instala** en el móvil y lo pone como **dueño del móvil** (propietario del dispositivo), **pantalla de inicio**
+   y teléfono, con los permisos que necesita.
+4. Comprueba que ha funcionado. En el móvil tiene que verse AbueloOS, con sus botones grandes. En la prueba,
+   mientras lo preparaba, salió un momento la pantalla de presentación de AbueloOS y, unos 5 segundos después de
+   empezar a instalarlo, su pantalla de inicio, sin tocar nada. Si sigue viéndose la pantalla de inicio
+   de antes, enciende la pantalla y pulsa el botón de inicio; si sale un aviso de que algo no responde, pulsa «Esperar».
+
+**Cuánto tarda:** en la prueba, con el ordenador ya preparado y el móvil ya listo (paso 1), menos de 5 minutos
+desde que pulsamos Intro hasta el último «✓ Hecho» (4 min 44 s); en el paso más largo el modelo estuvo pensando 45,6 s
+(«Pensó 45,6 s»). Las tarjetas las contestó un programa; tú tardarás algo más en leerlas. Si hay que descargar
+Java y las herramientas de Android, tarda más; depende de tu conexión.
+
+### Con Claude Code u otra IA
+
+Puedes pedirle la misma frase a Claude Code (de pago) o a otro agente de programación que pueda ejecutar comandos
+en tu ordenador. El archivo [AGENTS.md](AGENTS.md) les explica los pasos y las reglas de seguridad: no resetear
+el móvil, no tocar un móvil que no hayas confirmado y no crear cuentas por ti. Con ellos no lo hemos probado:
+solo con freevibe.
+
+### Si prefieres hacerlo a mano
+
+Sigue [Compilar](#compilar) y [Preparar el móvil](#preparar-el-móvil): son los mismos comandos que ejecuta la IA.
+
+### Cómo deshacerlo
+
+- **Sin borrar el móvil:** abre la pantalla FAMILIA (mantén pulsada 4 segundos la parte derecha de la franja de la hora;
+  si la familia puso un número secreto, escríbelo), toca «Quitar la protección (liberar Device Owner)», escribe LIBERAR
+  y toca «Quitar la protección». Al liberarlo, AbueloOS vuelve a mostrar las apps
+  que había ocultado (esto aún no lo hemos probado en un móvil). Después puedes desinstalar AbueloOS como
+  cualquier app y volver a poner el bloqueo de pantalla.
+- **Si eso no funciona:** restablece el móvil de fábrica desde el **modo de recuperación (*recovery*)**, porque
+  AbueloOS no deja hacerlo desde Ajustes. Cómo se entra cambia según la marca: suele ser apagar el móvil y encenderlo
+  con el botón de encendido y uno de volumen pulsados (busca «modo recovery» y el nombre de tu modelo). Dentro, con
+  los botones de volumen elige «Wipe data / factory reset». Se vuelve a borrar todo.
+
+### Sobre freevibe
 
 freevibe todavía está en desarrollo y le falta mucho trabajo. La idea es que programar con IA sea accesible para todo el mundo,
-así que cualquier feedback es bienvenido: en sus [issues](https://github.com/htsecurity/freevibe/issues) o en los de este proyecto.
+así que cualquier feedback es bienvenido: en sus [incidencias](https://github.com/htsecurity/freevibe/issues) o en las de este proyecto.
 
-> *English:* not a developer? [freevibe](https://github.com/htsecurity/freevibe) is a free AI coding agent for the terminal
-> that can walk you through the setup. It is still early and needs a lot of work; feedback is very welcome.
+> *English:* not a developer? Factory-reset the phone (no Google account), turn on USB debugging, plug it in, open
+> [freevibe](https://github.com/htsecurity/freevibe) (a free AI coding agent for the terminal, `npx freevibe`, no key needed)
+> in this folder and ask it to install AbueloOS on the phone. It asks before every command. For a hands-off install,
+> answer «2. Sí, solo esta vez» on a red card only when its one red reason is «✗ toca un archivo protegido; su
+> contenido iría al modelo», the protected file is `.env` or the signing key (`android/keystore/`) in the AbueloOS
+> folder, and no «No» case applies (the signing password may then reach the free model); answer «No» for sudo or the
+> computer's password, installing anything from the internet, files outside the folder (even just looking), and
+> `.env` once it holds cloud keys. Claude Code or other coding agents can follow the same [AGENTS.md](AGENTS.md).
+> If it shows «Ningún proveedor pudo responder», wait a minute and type «sigue».
+> Tested on 9 Dec 2026 with freevibe 0.3.0 and its free model (cards say «lo pide: kilo › Muse Ember 1.1»), on a Mac
+> that already had Java, Python and the Android tools and a freshly wiped Android 14 emulator with no Google account,
+> from a local copy (not downloaded from GitHub) identical to this repository in what the install uses (`android/` and
+> `scripts/`), except comments in four source files and one sample number in a test in `android/tools/`, changed
+> afterwards, with earlier versions of this page and of AGENTS.md: AbueloOS became device owner and home screen in
+> under 5 minutes (4 min 44 s), with no model errors. freevibe was already installed and set up, and our test program answered
+> the cards. One answer went against this guide: «2. Sí, solo esta vez» on the one red card, which also looked
+> outside the folder (this guide says «No»). Another, «No» on a read-only card, is a case this guide does not cover
+> (then we typed «sigue el README»). Step 1, a clean computer, Claude Code, Linux, Windows and real phones are untested.
+> freevibe is still early; feedback is very welcome.
 
 ## Estructura
 
@@ -76,8 +270,9 @@ así que cualquier feedback es bienvenido: en sus [issues](https://github.com/ht
 | `ios/` | AbueloOS Familia para iPhone (SwiftUI, iOS 17). Proyecto generado con XcodeGen. |
 | `familia-android/` | AbueloOS Familia para Android 8 o superior (Java, sin Gradle, igual que `android/`). |
 | `backend/supabase/migrations/` | Esquema de la base de datos (Supabase / Postgres). |
-| `scripts/` | Preparar un móvil por USB (`provision_phone.sh`) y conectarlo a la nube (`connect_cloud.sh`). |
-| `docs/` | La web del proyecto (GitHub Pages) con la lista de espera, y el material de promoción. |
+| `scripts/` | Preparar un móvil por USB (`provision_phone.sh`), conectarlo a la nube (`connect_cloud.sh`) y firmar órdenes de prueba (`remote_order.py`). |
+| `docs/` | La web del proyecto (GitHub Pages) con la lista de espera, el material de promoción y el contrato del control a distancia (`REMOTE_ORDERS.md`). |
+| `AGENTS.md` | Los pasos de instalación para un agente de programación (Claude Code, freevibe…). |
 | `backend/waitlist/` | Base de datos de la lista de espera, separada de la de la familia. Ver su `README.md`. |
 
 ## Compilar
@@ -88,6 +283,7 @@ así que cualquier feedback es bienvenido: en sus [issues](https://github.com/ht
 brew install openjdk python pillow
 brew install --cask android-commandlinetools android-platform-tools
 export JAVA_HOME="$(brew --prefix openjdk)/libexec/openjdk.jdk/Contents/Home"
+sdkmanager --licenses
 sdkmanager "platforms;android-36" "build-tools;35.0.0"
 bash android/build.sh
 ```
@@ -122,15 +318,20 @@ Sin nube, la app enseña una familia de ejemplo para probarla.
 
 El script instala AbueloOS, lo hace propietario del dispositivo, lanzador y teléfono por defecto, y da los permisos.
 Si dejas el APK oficial de WhatsApp en `vendor/WhatsApp.apk`, también lo instala (comprueba antes que lo firma WhatsApp).
-AbueloOS bloquea el reseteo desde Ajustes. Para quitarlo, resetea el móvil de fábrica desde el modo recovery.
+AbueloOS bloquea el reseteo desde Ajustes. Para quitarlo, ver [Cómo deshacerlo](#cómo-deshacerlo).
 
 ## Conectar la nube
 
-1. Crea un proyecto en [Supabase](https://supabase.com) y ejecuta las migraciones de `backend/supabase/migrations/` en orden.
+1. Crea un proyecto en [Supabase](https://supabase.com). Elige una región de la Unión Europea (por ejemplo, Frankfurt).
+   Después ejecuta las migraciones de `backend/supabase/migrations/` en orden.
 2. Añade a `.env` las líneas de `.env.example` y rellena la URL, la clave `anon` y el id del abuelo (por ejemplo `carmen`).
    Si `.env` ya existe, no lo sustituyas: guarda la contraseña de tu clave de firma.
 3. Con el móvil por USB: `bash scripts/connect_cloud.sh`.
 4. En la app de la familia (iPhone o Android), pulsa la nube de arriba a la derecha y pega la misma URL y clave.
+5. Para el control a distancia, vincula la app con su móvil: en su móvil, abre la pantalla FAMILIA (mantén pulsada
+   4 segundos la parte derecha de la franja de la hora) y toca «Vincular la app de la familia». Sale un código:
+   escríbelo en la app de la familia, en «Apps de su móvil», y pulsa «Vincular».
+   Cómo funciona: [docs/REMOTE_ORDERS.md](docs/REMOTE_ORDERS.md).
 
 ⚠️ La migración `002` es para **una sola familia**: quien tenga la clave `anon` puede leer **y cambiar** los datos
 de esa familia: ver la última posición del móvil, cambiar contactos (incluido «descolgar solo»), medicinas, la palabra
@@ -138,7 +339,7 @@ secreta o quitar el bloqueo de desconocidos. Trátala como una contraseña y no 
 hay que cambiar esas reglas por otras basadas en Supabase Auth.
 
 ¿No consigues vincular la app de la familia con su móvil? Comprueba que los dos usan la misma URL y la misma clave, y que
-el móvil tiene internet. Si sigue sin ir, abre un [issue](https://github.com/htsecurity/movil-abuelos/issues/new/choose)
+el móvil tiene internet. Si sigue sin ir, abre una [incidencia](https://github.com/htsecurity/movil-abuelos/issues/new/choose)
 contando qué móviles usáis y qué ves en pantalla (sin pegar la clave, correos ni teléfonos).
 
 ## Privacidad
@@ -148,9 +349,22 @@ contando qué móviles usáis y qué ves en pantalla (sin pegar la clave, correo
 - Los mapas de la app de la familia vienen de Apple Maps (iPhone) o de OpenStreetMap (Android): al verlos,
   ese servicio sabe qué zona del mapa estás mirando. «Abrir en Mapas» le pasa su posición a la app de mapas de tu móvil.
 - La posición solo se envía si el móvil tiene permiso de ubicación; se renueva cada 10 minutos.
+- PREGUNTAR solo escucha después de pulsar TOCA Y HABLA, con el reconocedor de voz de Android: usa el modelo del
+  propio móvil si tiene instalado el paquete de español y, si no, el reconocedor en línea de Google.
+  AbueloOS no graba ni guarda el audio.
+- El tiempo envía la posición aproximada (la última conocida o la de casa) a MET Norway (api.met.no);
+  el crédito CC BY se muestra en la pantalla FAMILIA.
+- Las noticias descargan los titulares de los RSS de El Mundo, ABC y Europa Press.
+- «¿Dónde estoy?» usa el Geocoder de Android (en la mayoría de móviles lo resuelve Google, que recibe su posición).
+- Si reconoce una frase sobre una caída, encontrarse mal, haberse perdido o una estafa, solo se envía el tipo de aviso,
+  y la base de datos de la familia guarda una frase fija, nunca sus palabras.
 - `.env`, las claves de firma y las fotos de la familia están en `.gitignore`.
 
 ## Licencia
 
-MIT. Ver [LICENSE](LICENSE). Los dibujos de los botones (`android/res_nano/`, `ios/Resources/`, `familia-android/res/`) están incluidos bajo la misma licencia.
+MIT. Ver [LICENSE](LICENSE). Los dibujos de los botones (`android/res_nano/`, `ios/Resources/`, `familia-android/res/`) están incluidos bajo la misma licencia,
+salvo los iconos de `familia-android/res/drawable/` que lista [familia-android/ICONS_NOTICE.txt](familia-android/ICONS_NOTICE.txt):
+vienen de AOSP y de Material Design Icons de Google, con licencia Apache 2.0.
+La letra Atkinson Hyperlegible Next (`android/res/font/`) se distribuye con la licencia SIL Open Font License 1.1:
+ver `android/res/raw/ofl_atkinson_hyperlegible_next.txt`.
 Los logotipos de las emisoras de radio no se incluyen: son marcas de sus dueños y el botón muestra el nombre de la emisora.

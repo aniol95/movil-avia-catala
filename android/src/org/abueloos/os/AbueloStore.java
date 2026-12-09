@@ -23,18 +23,22 @@ public final class AbueloStore {
         public final String relation;
         public final String phone;
         public final String photoPath;
+        /** Initials colour: avatar_1 … avatar_5 (index 0-4). Stored and synced as this index, never ARGB. */
+        public final int avatarIndex;
+        /** The avatar token's colour, resolved when the contact is loaded (for the screens that draw it). */
         public final int colorHex;
         public final boolean speedDial;
         public final boolean autoAnswer;
 
-        public ContactItem(String id, String name, String relation, String phone,
-                           String photoPath, int colorHex, boolean speedDial, boolean autoAnswer) {
+        public ContactItem(Context c, String id, String name, String relation, String phone,
+                           String photoPath, int avatarIndex, boolean speedDial, boolean autoAnswer) {
             this.id = id;
             this.name = name;
             this.relation = relation;
             this.phone = phone;
             this.photoPath = photoPath;
-            this.colorHex = colorHex;
+            this.avatarIndex = Math.floorMod(avatarIndex, FamilyRules.AVATAR_COUNT);
+            this.colorHex = c.getColor(avatarColorRes(this.avatarIndex));
             this.speedDial = speedDial;
             this.autoAnswer = autoAnswer;
         }
@@ -290,13 +294,14 @@ public final class AbueloStore {
                 JSONArray arr = new JSONArray(raw);
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject o = arr.getJSONObject(i);
-                    list.add(new ContactItem(
+                    list.add(new ContactItem(c,
                             o.optString("id", String.valueOf(i)),
                             o.optString("name", "Familiar"),
                             o.optString("relation", "Familia"),
                             o.optString("phone", ""),
                             o.optString("photoPath", ""),
-                            o.optInt("colorHex", 0xFF1D4ED8),
+                            // Lists saved before the index existed held ARGB: their colour was the position's.
+                            FamilyRules.avatarIndex(o.has("avatarIndex") ? o.optInt("avatarIndex", -1) : null, i),
                             o.optBoolean("speedDial", i < 3),
                             o.optBoolean("autoAnswer", false)
                     ));
@@ -304,9 +309,9 @@ public final class AbueloStore {
             } catch (JSONException ignored) {}
         }
         if (list.isEmpty()) {
-            list.add(new ContactItem("1", "Hijos", "Familia", "", "", 0xFF1D4ED8, true, false));
-            list.add(new ContactItem("2", "Nietos", "Familia", "", "", 0xFF047857, true, false));
-            list.add(new ContactItem("3", "Casa", "Familia", "", "", 0xFFB45309, true, false));
+            list.add(new ContactItem(c, "1", "Hijos", "Familia", "", "", 0, true, false));
+            list.add(new ContactItem(c, "2", "Nietos", "Familia", "", "", 1, true, false));
+            list.add(new ContactItem(c, "3", "Casa", "Familia", "", "", 2, true, false));
         }
         return list;
     }
@@ -321,7 +326,7 @@ public final class AbueloStore {
                 o.put("relation", it.relation);
                 o.put("phone", it.phone);
                 o.put("photoPath", it.photoPath);
-                o.put("colorHex", it.colorHex);
+                o.put("avatarIndex", it.avatarIndex);
                 o.put("speedDial", it.speedDial);
                 o.put("autoAnswer", it.autoAnswer);
                 arr.put(o);
@@ -338,10 +343,8 @@ public final class AbueloStore {
         List<ContactItem> cur = new ArrayList<>(contacts(c));
         // Remove empty placeholder slots if real contacts are added
         cur.removeIf(item -> item.phone.isEmpty() && item.name.startsWith("Familia "));
-        int[] palette = {0xFF1D4ED8, 0xFF047857, 0xFFB45309, 0xFFBE123C, 0xFF6D28D9};
-        int color = palette[cur.size() % palette.length];
-        ContactItem item = new ContactItem(java.util.UUID.randomUUID().toString(),
-                name, relation, phone, "", color, cur.size() < 3, false);
+        ContactItem item = new ContactItem(c, java.util.UUID.randomUUID().toString(),
+                name, relation, phone, "", FamilyRules.avatarIndex(null, cur.size()), cur.size() < 3, false);
         cur.add(item);
         saveContacts(c, cur);
         setPendingUpload(c, "elder_contacts", item.id, true);
@@ -479,5 +482,278 @@ public final class AbueloStore {
             } catch (JSONException ignored) {}
         }
         prefs(c).edit().putString("geofences_json", arr.toString()).apply();
+    }
+
+    // =============================================================================================
+    // Family panel and new home settings (UI v2). Kept together at the end of the file.
+    // =============================================================================================
+
+    private static final int[] AVATAR_COLORS = {
+            R.color.avatar_1, R.color.avatar_2, R.color.avatar_3, R.color.avatar_4, R.color.avatar_5};
+
+    /** The colour token of an avatar index (0-4; anything else wraps). */
+    public static int avatarColorRes(int index) {
+        return AVATAR_COLORS[Math.floorMod(index, AVATAR_COLORS.length)];
+    }
+
+    // ---- Secret number of the family panel (salted hash only, never the number) ----
+
+    public static boolean hasFamilyPin(Context c) {
+        return !prefs(c).getString("family_pin_hash", "").isEmpty();
+    }
+
+    private static final String PIN_FAILURES = "family_pin_failures";
+    private static final String PIN_ROUNDS = "family_pin_lock_rounds";
+    private static final String PIN_LOCK_MS = "family_pin_lock_ms";
+    private static final String PIN_LOCKED_UNTIL = "family_pin_locked_until";
+    private static final String PIN_LOCKED_UNTIL_ELAPSED = "family_pin_locked_until_elapsed";
+    private static final String PIN_LOCK_BOOT = "family_pin_lock_boot";
+    private static final String PIN_LOCK_LEFT = "family_pin_lock_left_ms";
+    /** A lock stored before the boot count was kept: its elapsed deadline belongs to no known boot. */
+    private static final int PIN_LOCK_BOOT_MISSING = Integer.MIN_VALUE;
+
+    /** Clears the wrong-number count, the rounds and any lock (right number, new number, USB clear). */
+    private static SharedPreferences.Editor resetFamilyPinLock(SharedPreferences.Editor e) {
+        return e.putInt(PIN_FAILURES, 0)
+                .putInt(PIN_ROUNDS, 0)
+                .remove(PIN_LOCK_MS)
+                .putLong(PIN_LOCKED_UNTIL, 0L)
+                .remove(PIN_LOCKED_UNTIL_ELAPSED)
+                .remove(PIN_LOCK_BOOT)
+                .remove(PIN_LOCK_LEFT);
+    }
+
+    /** Saves a new 4-digit number as a salted hash and clears the wrong numbers and locks. False if not 4 digits. */
+    public static boolean setFamilyPin(Context c, String pin) {
+        String record = FamilyRules.newPinRecord(pin, new java.security.SecureRandom());
+        if (record == null) return false;
+        resetFamilyPinLock(prefs(c).edit().putString("family_pin_hash", record)).commit();
+        return true;
+    }
+
+    /** Removes the number: the panel opens without one again (provisioning over ADB only). */
+    public static void clearFamilyPin(Context c) {
+        resetFamilyPinLock(prefs(c).edit().remove("family_pin_hash")).commit();
+    }
+
+    public static boolean familyPinMatches(Context c, String pin) {
+        return FamilyRules.pinMatches(prefs(c).getString("family_pin_hash", ""), pin);
+    }
+
+    /** Settings.Global.BOOT_COUNT: tells a reboot (elapsedRealtime back at 0) from the same boot. */
+    static int bootCount(Context c) {
+        try {
+            return android.provider.Settings.Global.getInt(c.getContentResolver(),
+                    android.provider.Settings.Global.BOOT_COUNT,
+                    FamilyRules.UNKNOWN_BOOT);
+        } catch (RuntimeException e) {
+            return FamilyRules.UNKNOWN_BOOT;
+        }
+    }
+
+    private static FamilyRules.PinLock storedFamilyPinLock(SharedPreferences p) {
+        long until = p.getLong(PIN_LOCKED_UNTIL, 0L);
+        // A lock from before the rounds were kept (5 minutes, wall clock only).
+        long duration = p.getLong(PIN_LOCK_MS, until > 0 ? FamilyRules.FIRST_LOCKOUT_MS : 0L);
+        if (until <= 0 || duration <= 0) return FamilyRules.PinLock.NONE;
+        return new FamilyRules.PinLock(duration, until, p.getLong(PIN_LOCKED_UNTIL_ELAPSED, 0L),
+                p.getInt(PIN_LOCK_BOOT, PIN_LOCK_BOOT_MISSING), p.getLong(PIN_LOCK_LEFT, 0L));
+    }
+
+    private static SharedPreferences.Editor putFamilyPinLock(SharedPreferences.Editor e, FamilyRules.PinLock lock) {
+        if (!lock.active()) {
+            return e.remove(PIN_LOCK_MS).putLong(PIN_LOCKED_UNTIL, 0L).remove(PIN_LOCKED_UNTIL_ELAPSED)
+                    .remove(PIN_LOCK_BOOT).remove(PIN_LOCK_LEFT);
+        }
+        return e.putLong(PIN_LOCK_MS, lock.durationMs)
+                .putLong(PIN_LOCKED_UNTIL, lock.untilWallMs)
+                .putLong(PIN_LOCKED_UNTIL_ELAPSED, lock.untilElapsedMs)
+                .putInt(PIN_LOCK_BOOT, lock.bootCount)
+                .putLong(PIN_LOCK_LEFT, lock.leftAtWriteMs);
+    }
+
+    /**
+     * Counts a wrong number; the third in a row locks the gate (5 min, then 10, 20 … up to 24 h).
+     * Written with commit(): a lock must survive the app being killed right after it.
+     */
+    public static synchronized FamilyRules.WrongPin recordWrongFamilyPin(Context c) {
+        SharedPreferences p = prefs(c);
+        FamilyRules.WrongPin w = FamilyRules.afterWrongPin(p.getInt(PIN_FAILURES, 0), p.getInt(PIN_ROUNDS, 0),
+                System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime(), bootCount(c));
+        SharedPreferences.Editor e = p.edit().putInt(PIN_FAILURES, w.failures).putInt(PIN_ROUNDS, w.rounds);
+        if (w.locked()) {
+            putFamilyPinLock(e, w.lock);
+            e.putLong("family_pin_last_lockout", System.currentTimeMillis());
+        }
+        e.commit();
+        return w;
+    }
+
+    /**
+     * The gate's lock as it stands now (FamilyRules.currentLock): measured on the wall clock and
+     * elapsedRealtime, re-anchored after a reboot, never stretched past its own length by a clock
+     * moved back. A lock that changed (ran out, re-anchored, shortened, a minute less left) is
+     * written back.
+     */
+    public static synchronized FamilyRules.PinLock familyPinLock(Context c) {
+        SharedPreferences p = prefs(c);
+        FamilyRules.PinLock stored = storedFamilyPinLock(p);
+        FamilyRules.PinLock now = FamilyRules.currentLock(stored, System.currentTimeMillis(),
+                android.os.SystemClock.elapsedRealtime(), bootCount(c));
+        if (FamilyRules.lockChanged(stored, now)) putFamilyPinLock(p.edit(), now).commit();
+        return now;
+    }
+
+    public static synchronized void recordRightFamilyPin(Context c) {
+        resetFamilyPinLock(prefs(c).edit()).commit();
+    }
+
+    /** When the gate last locked after 3 wrong numbers (0 = never). Shown in the panel. */
+    public static long familyPinLastLockout(Context c) {
+        return prefs(c).getLong("family_pin_last_lockout", 0L);
+    }
+
+    // ---- Profile chosen in the panel ----
+
+    /** Makes this phone that elder's (from the backend's list); the next sync loads the rest. */
+    public static void chooseElder(Context c, String elderId, String name, boolean demo) {
+        prefs(c).edit()
+                .putString("elder_id", elderId == null ? "" : elderId.trim())
+                .putString("elder_name", name == null ? "" : name.trim())
+                .putBoolean("demo_profile", demo)
+                .apply();
+        stampElderProfile(c);
+    }
+
+    /**
+     * Notes which elder this phone serves. When it changed since the last note (the panel's
+     * profile list, or SET_CLOUD over ADB with another elder_id), the previous elder's rows waiting
+     * to upload are dropped and the notice history from before now stays on the phone, so nothing
+     * of the previous elder reaches the new profile. The first note ever is not a change.
+     */
+    public static void stampElderProfile(Context c) {
+        String current = elderId(c);
+        String stamped = prefs(c).getString("profile_stamp_id", "");
+        if (current.isEmpty() || current.equals(stamped)) return;
+        SharedPreferences.Editor e = prefs(c).edit().putString("profile_stamp_id", current);
+        if (FamilyRules.isProfileSwitch(stamped, current)) {
+            e.putLong("profile_since_ms", System.currentTimeMillis())
+                    .remove("pending_up_elder_contacts")
+                    .remove("pending_up_elder_reminders");
+        }
+        e.apply();
+    }
+
+    /** When this phone last changed elder (0 = never): older notices are not sent to the new one. */
+    public static long profileSinceMs(Context c) {
+        return prefs(c).getLong("profile_since_ms", 0L);
+    }
+
+    /**
+     * A demonstration profile (made-up people, no real data): the panel lists only demonstration
+     * profiles while it is on, so a recording never shows a real name. Set by the sync from
+     * elders.is_demo.
+     */
+    public static boolean isDemoProfile(Context c) {
+        return prefs(c).getBoolean("demo_profile", false);
+    }
+
+    public static void setDemoProfile(Context c, boolean demo) {
+        prefs(c).edit().putBoolean("demo_profile", demo).apply();
+    }
+
+    // ---- Home screen settings from the family ----
+
+    /** The family's tile order as tile keys (phone, whatsapp, photos, ask, ...); empty = the phone's default. */
+    public static List<String> tileOrder(Context c) {
+        return FamilyRules.splitTileOrder(prefs(c).getString("tile_order", ""));
+    }
+
+    public static void setTileOrder(Context c, List<String> keys) {
+        prefs(c).edit().putString("tile_order", FamilyRules.joinTileOrder(keys)).apply();
+    }
+
+    /** URGENCIA is a family switch (off by default); it is never added to fill a gap. */
+    public static boolean urgentTileEnabled(Context c) {
+        return isTileEnabled(c, "sos", false);
+    }
+
+    public static void setUrgentContactId(Context c, String contactId) {
+        prefs(c).edit().putString("urgent_contact_id", contactId == null ? "" : contactId.trim()).apply();
+    }
+
+    /**
+     * The faces 1, 2, 3: the first three contacts of her list (as the family apps say; is_speed_dial
+     * is not used), leaving out any without a number, which is not drawn.
+     */
+    public static List<ContactItem> faceContacts(Context c) {
+        List<ContactItem> all = contacts(c);
+        List<ContactItem> faces = new ArrayList<>();
+        for (ContactItem it : all.subList(0, Math.min(FACE_COUNT, all.size()))) {
+            if (!it.phone.trim().isEmpty()) faces.add(it);
+        }
+        return faces;
+    }
+
+    private static final int FACE_COUNT = 3;
+
+    /**
+     * Who URGENCIA calls: the contact the family chose, if it still has a number; otherwise face 1.
+     * Null when nobody can be called.
+     */
+    public static ContactItem urgentContact(Context c) {
+        String id = prefs(c).getString("urgent_contact_id", "");
+        if (!id.isEmpty()) {
+            for (ContactItem it : contacts(c)) {
+                if (id.equals(it.id) && !it.phone.trim().isEmpty()) return it;
+            }
+        }
+        List<ContactItem> faces = faceContacts(c);
+        return faces.isEmpty() ? null : faces.get(0);
+    }
+
+    // ---- Expired notices already sent to the family's cloud ----
+
+    public static java.util.Set<String> expiredNoticesSent(Context c) {
+        return new java.util.HashSet<>(prefs(c).getStringSet("expired_notices_sent",
+                java.util.Collections.emptySet()));
+    }
+
+    public static void setExpiredNoticesSent(Context c, java.util.Set<String> ids) {
+        prefs(c).edit().putStringSet("expired_notices_sent", new java.util.HashSet<>(ids)).apply();
+    }
+
+    public static long expiredNoticesRetryAt(Context c) {
+        return prefs(c).getLong("expired_notices_retry_at", 0L);
+    }
+
+    public static void setExpiredNoticesRetryAt(Context c, long atMs) {
+        prefs(c).edit().putLong("expired_notices_retry_at", atMs).apply();
+    }
+
+    // ---- Notices made by the panel's tests (never sent to the family as real ones) ----
+
+    /** Test notices are forgotten after this long (the cloud keeps 7 days of history). */
+    private static final long TEST_NOTICE_KEEP_MS = 8L * 24 * 3_600_000L;
+
+    /** The times of the notices the panel's tests created («Probar el aviso de …»). */
+    public static java.util.Set<Long> familyTestNoticeTimes(Context c) {
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        for (String s : prefs(c).getStringSet("family_test_notice_ms", java.util.Collections.emptySet())) {
+            try {
+                out.add(Long.parseLong(s));
+            } catch (NumberFormatException ignored) {
+                // A damaged entry only means one test notice could be sent; skip it.
+            }
+        }
+        return out;
+    }
+
+    public static void addFamilyTestNoticeTime(Context c, long whenMs) {
+        long oldest = System.currentTimeMillis() - TEST_NOTICE_KEEP_MS;
+        java.util.Set<String> keep = new java.util.HashSet<>();
+        for (Long t : familyTestNoticeTimes(c)) if (t >= oldest) keep.add(String.valueOf(t));
+        keep.add(String.valueOf(whenMs));
+        prefs(c).edit().putStringSet("family_test_notice_ms", keep).apply();
     }
 }

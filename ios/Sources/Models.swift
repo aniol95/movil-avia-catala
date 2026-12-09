@@ -31,6 +31,9 @@ struct ElderProfile: Identifiable, Codable, Equatable {
     var hasLiveLocation: Bool?
     /// True until real telemetry from the phone has been received.
     var telemetryIsSample: Bool
+    /// Home screen settings of migration 012 (nil: the cloud has no such columns). Optional and
+    /// last, so data saved by older versions still loads.
+    var homeV2: HomeV2Settings? = nil
 
     var morningCheckinDone: Bool { morningCheckinDate == FamilyStore.todayString() }
     var doctorWindowOpen: Bool { (doctorWindowUntil ?? .distantPast) > Date() }
@@ -49,6 +52,36 @@ struct ElderContact: Identifiable, Codable, Equatable {
     var hasPhoto: Bool = false
     /// Example rows that only exist on this iPhone; dropped when the cloud connects.
     var isSample: Bool = false
+    /// False for a number the grandparent dictated by voice: her phone ignores it until the
+    /// family approves it. Optional so contacts saved by older versions still load.
+    var approved: Bool? = nil
+    /// Object path of the face in the family-photos bucket as last linked (nil: none or only on
+    /// this iPhone). Optional and last, so contacts saved by older versions still load.
+    var photoObject: String? = nil
+    /// Colour of her initials circle, 0-4 (012). Nil: none stored. Sent only when set.
+    var avatarIndex: Int? = nil
+
+    var isApproved: Bool { approved ?? true }
+}
+
+/// Something worrying the grandparent told the voice assistant (public.elder_alerts, unseen only).
+struct ElderAlert: Identifiable, Equatable {
+    var id: String
+    var elderId: String
+    /// caida, salud, perdido, estafa or otro
+    var kind: String
+    var message: String
+    var createdAt: Date?
+
+    var title: String {
+        switch kind {
+        case "caida": return "Dice que se ha caído"
+        case "salud": return "Dice que no se encuentra bien"
+        case "perdido": return "Dice que está perdido"
+        case "estafa": return "Posible intento de estafa"
+        default: return "Aviso del asistente"
+        }
+    }
 }
 
 struct ElderReminder: Identifiable, Codable, Equatable {
@@ -61,6 +94,8 @@ struct ElderReminder: Identifiable, Codable, Equatable {
     var hasBoxPhoto: Bool
     var confirmedDate: String = ""
     var isSample: Bool = false
+    /// Object path of the box photo in the family-photos bucket as last linked. Optional and last.
+    var photoObject: String? = nil
 
     enum Status { case taken, late, upcoming }
 
@@ -142,12 +177,20 @@ final class FamilyStore: ObservableObject {
     @Published private(set) var supabaseKey: String
     @Published private(set) var isRefreshing = false
     @Published private(set) var lastElderSync: SyncOutcome?
+    /// Unseen alerts from the phones; cloud only, newest first.
+    @Published private(set) var alerts: [ElderAlert] = []
+    /// Marked seen here, so a refresh that started before the PATCH does not bring them back.
+    private var seenAlertIds: Set<String> = []
+    /// Family buttons on her home (elder_apps on_home), per grandparent; cloud only.
+    @Published var homeButtons: [String: [HomeButton]] = [:]
+    /// Notices that left her screens in the last 7 days (012), per grandparent; nil = not read.
+    @Published var expiredNotices: [String: [ExpiredNotice]] = [:]
 
     private var saveTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
     private var elderPushTasks: [String: Task<Void, Never>] = [:]
     /// Columns edited here and not yet sent, per grandparent. refresh() leaves them alone.
-    private var pendingElderFields: [String: [String: Any]] = [:]
+    private(set) var pendingElderFields: [String: [String: Any]] = [:]
     private var imageCache: [String: UIImage] = [:]
 
     init() {
@@ -208,7 +251,8 @@ final class FamilyStore: ObservableObject {
     /// AbueloOS shows the first three contacts of the list on its home screen
     /// (HomeActivity), in sort order. `is_speed_dial` is not used by the phone.
     func speedDial(for elderId: String) -> [ElderContact] {
-        Array(contacts(for: elderId).prefix(3))
+        // Her phone skips numbers still waiting for the family's approval.
+        Array(contacts(for: elderId).filter(\.isApproved).prefix(3))
     }
 
     func reminders(for elderId: String) -> [ElderReminder] {
@@ -236,7 +280,7 @@ final class FamilyStore: ObservableObject {
         )
     }
 
-    private func queueElderField(_ elderId: String, column: String, value: Any) {
+    func queueElderField(_ elderId: String, column: String, value: Any) {
         pendingElderFields[elderId, default: [:]][column] = value
         elderPushTasks[elderId]?.cancel()
         lastElderSync = nil
@@ -246,14 +290,38 @@ final class FamilyStore: ObservableObject {
                   let fields = self.pendingElderFields[elderId], !fields.isEmpty else { return }
             // Taken out before sending so edits made meanwhile are kept for the next push.
             self.pendingElderFields[elderId] = nil
-            let outcome = await self.send("PATCH", "elders?id=eq.\(elderId)", body: fields, mustMatch: true)
-            if case .failed = outcome {
-                for (k, v) in fields where self.pendingElderFields[elderId]?[k] == nil {
-                    self.pendingElderFields[elderId, default: [:]][k] = v
-                }
-            }
-            self.lastElderSync = outcome
+            // URGENCIA's contact goes in a PATCH of its own: if the cloud refuses it (the contact
+            // was deleted on another device), the other settings must still land.
+            var rest = fields
+            let urgent = rest.removeValue(forKey: "urgent_contact_id")
+            var outcomes: [SyncOutcome] = []
+            if !rest.isEmpty { outcomes.append(await self.patchElder(elderId, rest) ?? .sent) }
+            if let urgent, let o = await self.patchElder(elderId, ["urgent_contact_id": urgent]) { outcomes.append(o) }
+            let failed = outcomes.first { if case .failed = $0 { return true } else { return false } }
+            if let shown = failed ?? outcomes.first { self.lastElderSync = shown }
         }
+    }
+
+    /// One PATCH of elders columns. A failed one goes back to the queue, except a URGENCIA contact
+    /// that is no longer hers here (deleted, or moved to another grandparent): that one is dropped,
+    /// URGENCIA goes back to face 1 and nil is returned. A contact still here may be waiting for
+    /// its own upload, so it is retried.
+    private func patchElder(_ elderId: String, _ fields: [String: Any]) async -> SyncOutcome? {
+        let outcome = await send("PATCH", "elders?id=eq.\(elderId)", body: fields, mustMatch: true)
+        guard case .failed = outcome else { return outcome }
+        if fields.count == 1, let id = fields["urgent_contact_id"] as? String,
+           !contacts.contains(where: { $0.id == id && $0.elderId == elderId }) {
+            if let i = elders.firstIndex(where: { $0.id == elderId }), elders[i].homeV2?.urgentContactId == id {
+                elders[i].homeV2?.urgentContactId = nil
+            }
+            showToast("La persona elegida para Urgencia ya no está en sus contactos. Urgencia llamará a la cara 1.",
+                      kind: .warning)
+            return nil
+        }
+        for (k, v) in fields where pendingElderFields[elderId]?[k] == nil {
+            pendingElderFields[elderId, default: [:]][k] = v
+        }
+        return outcome
     }
 
     func openDoctorWindow(hours: Int = 3) {
@@ -281,12 +349,46 @@ final class FamilyStore: ObservableObject {
 
     // MARK: Contacts
 
+    /// Lets her phone use a number she dictated by voice.
+    func approveContact(_ contact: ElderContact) {
+        guard let i = contacts.firstIndex(where: { $0.id == contact.id }) else { return }
+        contacts[i].approved = true
+        if contacts[i].relation == "Propuesto por voz" { contacts[i].relation = "" }
+        let c = contacts[i]
+        let elderName = name(of: c.elderId)
+        Task {
+            let outcome = await upsert("elder_contacts", Self.payload(c))
+            report(outcome, what: "Contacto «\(c.name)» aprobado", elder: elderName)
+        }
+    }
+
+    func alerts(for elderId: String) -> [ElderAlert] {
+        alerts.filter { $0.elderId == elderId }
+    }
+
+    /// Hides the alert for the whole family.
+    func markAlertSeen(_ alert: ElderAlert) {
+        seenAlertIds.insert(alert.id)
+        alerts.removeAll { $0.id == alert.id }
+        Task {
+            _ = await send("PATCH", "elder_alerts?id=eq.\(alert.id)",
+                           body: ["seen_at": Self.iso.string(from: Date())])
+        }
+    }
+
     func saveContact(_ contact: ElderContact, photo: UIImage?) {
         var c = contact
         c.isSample = false
+        if let i = contacts.firstIndex(where: { $0.id == c.id }) {
+            // The photo state belongs to the store: the editor's copy may be older than a send,
+            // an adoption or «Quitar foto» that happened while it was open.
+            c.photoObject = contacts[i].photoObject
+            c.hasPhoto = contacts[i].hasPhoto
+        }
         if let photo {
             storeImage(photo, key: "contact-\(c.id)")
             c.hasPhoto = true
+            PhotoOutbox.shared.setPhoto(.contacts, rowId: c.id, elderId: c.elderId, oldPath: c.photoObject, image: photo, store: self)
         }
         if let i = contacts.firstIndex(where: { $0.id == c.id }) {
             contacts[i] = c
@@ -305,7 +407,10 @@ final class FamilyStore: ObservableObject {
         let removed = contacts.filter { ids.contains($0.id) }
         guard let elderId = removed.first?.elderId else { return }
         contacts.removeAll { ids.contains($0.id) }
-        for c in removed { removeImage(key: "contact-\(c.id)") }
+        for c in removed {
+            removeImage(key: "contact-\(c.id)")
+            if !c.isSample { PhotoOutbox.shared.rowRemoved(.contacts, rowId: c.id, elderId: c.elderId, path: c.photoObject, store: self) }
+        }
         let lastOne = contacts(for: elderId).isEmpty
         deleteRemote("elder_contacts", rows: removed.filter { !$0.isSample }.map(\.id),
                      what: removed.count == 1 ? "Contacto «\(removed[0].name)» quitado" : "Contactos quitados",
@@ -337,9 +442,13 @@ final class FamilyStore: ObservableObject {
     }
 
     private static func payload(_ c: ElderContact) -> [String: Any] {
-        ["id": c.id, "elder_id": c.elderId, "name": c.name, "relation": c.relation,
+        var body: [String: Any] = ["id": c.id, "elder_id": c.elderId, "name": c.name, "relation": c.relation,
          "phone": c.phone, "is_speed_dial": c.isSpeedDial, "auto_answer": c.autoAnswer,
          "sort_order": c.sortOrder]
+        // Only to clouds that sent the column back: one without it would refuse the whole save.
+        if let approved = c.approved { body["approved"] = approved }
+        if let avatar = c.avatarIndex, (0...4).contains(avatar) { body["avatar_index"] = avatar }
+        return body
     }
 
     // MARK: Reminders
@@ -348,9 +457,15 @@ final class FamilyStore: ObservableObject {
     func saveReminder(_ reminder: ElderReminder, boxPhoto: UIImage?, voiceFile: URL?) {
         var r = reminder
         r.isSample = false
+        if let i = reminders.firstIndex(where: { $0.id == r.id }) {
+            // As in saveContact: the store's photo state wins over the editor's copy.
+            r.photoObject = reminders[i].photoObject
+            r.hasBoxPhoto = reminders[i].hasBoxPhoto
+        }
         if let boxPhoto {
             storeImage(boxPhoto, key: "box-\(r.id)")
             r.hasBoxPhoto = true
+            PhotoOutbox.shared.setPhoto(.reminders, rowId: r.id, elderId: r.elderId, oldPath: r.photoObject, image: boxPhoto, store: self)
         }
         if let voiceFile {
             let dest = Self.fileURL("voice-\(r.id).m4a")
@@ -380,6 +495,7 @@ final class FamilyStore: ObservableObject {
         reminders.removeAll { ids.contains($0.id) }
         for r in removed {
             removeImage(key: "box-\(r.id)")
+            if !r.isSample { PhotoOutbox.shared.rowRemoved(.reminders, rowId: r.id, elderId: r.elderId, path: r.photoObject, store: self) }
             try? FileManager.default.removeItem(at: Self.fileURL("voice-\(r.id).m4a"))
         }
         let lastOne = reminders(for: elderId).isEmpty
@@ -482,6 +598,89 @@ final class FamilyStore: ObservableObject {
     private func removeImage(key: String) {
         imageCache[key] = nil
         try? FileManager.default.removeItem(at: Self.fileURL("\(key).jpg"))
+    }
+
+    // MARK: Photos sent to her phone (PhotoOutbox)
+
+    private static func photoKey(_ kind: PhotoKind, _ rowId: String) -> String {
+        kind == .contacts ? "contact-\(rowId)" : "box-\(rowId)"
+    }
+
+    func photoObject(_ kind: PhotoKind, rowId: String) -> String? {
+        kind == .contacts ? contacts.first { $0.id == rowId }?.photoObject
+                          : reminders.first { $0.id == rowId }?.photoObject
+    }
+
+    func hasLocalPhoto(_ kind: PhotoKind, rowId: String) -> Bool {
+        kind == .contacts ? contacts.first { $0.id == rowId }?.hasPhoto ?? false
+                          : reminders.first { $0.id == rowId }?.hasBoxPhoto ?? false
+    }
+
+    /// The bytes of a face or box kept on this iPhone, for «Mandarla a su móvil».
+    func localPhotoData(_ kind: PhotoKind, rowId: String) -> Data? {
+        guard hasLocalPhoto(kind, rowId: rowId) else { return nil }
+        return try? Data(contentsOf: Self.fileURL("\(Self.photoKey(kind, rowId)).jpg"))
+    }
+
+    private func setPhotoState(_ kind: PhotoKind, rowId: String, has: Bool, path: String?) {
+        let value = (path ?? "").isEmpty ? nil : path
+        if kind == .contacts, let i = contacts.firstIndex(where: { $0.id == rowId }) {
+            contacts[i].hasPhoto = has
+            contacts[i].photoObject = value
+        } else if kind == .reminders, let i = reminders.firstIndex(where: { $0.id == rowId }) {
+            reminders[i].hasBoxPhoto = has
+            reminders[i].photoObject = value
+        }
+    }
+
+    /// The outbox linked `path` in the cloud.
+    func setPhotoObject(_ kind: PhotoKind, rowId: String, path: String?) {
+        let value = (path ?? "").isEmpty ? nil : path
+        if kind == .contacts, let i = contacts.firstIndex(where: { $0.id == rowId }) {
+            contacts[i].photoObject = value
+        } else if kind == .reminders, let i = reminders.firstIndex(where: { $0.id == rowId }) {
+            reminders[i].photoObject = value
+        }
+    }
+
+    /// A refresh read this row's photo column. A row without the column (a cloud without photos)
+    /// is left alone; NSNull and "" mean no photo. `readToken` is the outbox's, taken when the
+    /// refresh began, so an answer older than this iPhone's own change never undoes it.
+    func adoptCloudPhoto(_ kind: PhotoKind, rowId: String, row: [String: Any], readToken: Int) {
+        let column = kind == .contacts ? "photo_url" : "pillbox_photo_url"
+        guard row.keys.contains(column),
+              let elderId = row["elder_id"] as? String,
+              photoObject(kind, rowId: rowId) != nil || hasLocalPhoto(kind, rowId: rowId)
+                || !PhotoRules.cloudValue(row[column]).isEmpty else { return }
+        PhotoOutbox.shared.adoptCloud(kind, rowId: rowId, elderId: elderId,
+                                      cloudValue: PhotoRules.cloudValue(row[column]), readToken: readToken, store: self)
+    }
+
+    /// Another family device's face or box, downloaded and checked by the outbox. Written as is,
+    /// never through storeImage.
+    func applyCloudPhoto(_ kind: PhotoKind, rowId: String, path: String, data: Data) {
+        let key = Self.photoKey(kind, rowId)
+        guard (try? data.write(to: Self.fileURL("\(key).jpg"), options: .atomic)) != nil else { return }
+        imageCache[key] = nil
+        setPhotoState(kind, rowId: rowId, has: true, path: path)
+    }
+
+    /// Another family device removed the photo.
+    func clearCloudPhoto(_ kind: PhotoKind, rowId: String) {
+        removeImage(key: Self.photoKey(kind, rowId))
+        setPhotoState(kind, rowId: rowId, has: false, path: nil)
+    }
+
+    /// «Quitar foto»: gone here at once, then from her phone through the outbox.
+    func removePhoto(_ kind: PhotoKind, rowId: String) {
+        let old = photoObject(kind, rowId: rowId)
+        let elderId = kind == .contacts ? contacts.first { $0.id == rowId }?.elderId
+                                        : reminders.first { $0.id == rowId }?.elderId
+        removeImage(key: Self.photoKey(kind, rowId))
+        setPhotoState(kind, rowId: rowId, has: false, path: nil)
+        if let elderId {
+            PhotoOutbox.shared.clearPhoto(kind, rowId: rowId, elderId: elderId, oldPath: old, store: self)
+        }
     }
 
     private func name(of elderId: String) -> String {
@@ -587,6 +786,7 @@ final class FamilyStore: ObservableObject {
         guard isCloudConfigured else { cloud = .notConfigured; return }
         isRefreshing = true
         defer { isRefreshing = false }
+        let photoReadToken = PhotoOutbox.shared.readToken()
         await retryPendingDeletes()
         let ids = elders.map(\.id).joined(separator: ",")
 
@@ -636,6 +836,7 @@ final class FamilyStore: ObservableObject {
             if pending["doctor_window_until"] == nil {
                 elders[i].doctorWindowUntil = (row["doctor_window_until"] as? String).flatMap(Self.parseDate)
             }
+            applyHomeV2(row, at: i, pending: pending)
         }
 
         let (remData, _, _) = await rawRequest("GET", "elder_reminders?elder_id=in.(\(ids))&active=eq.true", body: nil)
@@ -652,6 +853,7 @@ final class FamilyStore: ObservableObject {
                     hasVoiceNote: false, hasBoxPhoto: false,
                     confirmedDate: row["confirmed_date"] as? String ?? ""))
             }
+            adoptCloudPhoto(.reminders, rowId: rid, row: row, readToken: photoReadToken)
         }
 
         let (conData, _, _) = await rawRequest("GET", "elder_contacts?elder_id=in.(\(ids))&order=sort_order.asc", body: nil)
@@ -665,6 +867,8 @@ final class FamilyStore: ObservableObject {
                 contacts[i].isSpeedDial = row["is_speed_dial"] as? Bool ?? contacts[i].isSpeedDial
                 contacts[i].autoAnswer = row["auto_answer"] as? Bool ?? contacts[i].autoAnswer
                 contacts[i].sortOrder = row["sort_order"] as? Int ?? contacts[i].sortOrder
+                contacts[i].approved = row["approved"] as? Bool
+                contacts[i].avatarIndex = row["avatar_index"] as? Int
             } else {
                 // e.g. a contact saved on the phone itself
                 contacts.append(ElderContact(
@@ -674,8 +878,11 @@ final class FamilyStore: ObservableObject {
                     phone: row["phone"] as? String ?? "",
                     isSpeedDial: row["is_speed_dial"] as? Bool ?? false,
                     autoAnswer: row["auto_answer"] as? Bool ?? false,
-                    sortOrder: row["sort_order"] as? Int ?? 99))
+                    sortOrder: row["sort_order"] as? Int ?? 99,
+                    approved: row["approved"] as? Bool,
+                    avatarIndex: row["avatar_index"] as? Int))
             }
+            adoptCloudPhoto(.contacts, rowId: cid, row: row, readToken: photoReadToken)
         }
 
         let (geoData, _, _) = await rawRequest("GET", "elder_geofences?elder_id=in.(\(ids))", body: nil)
@@ -689,7 +896,25 @@ final class FamilyStore: ObservableObject {
                 kind: row["kind"] as? String ?? "church", latitude: lat, longitude: lon,
                 radiusMeters: row["radius_m"] as? Double ?? 90))
         }
+
+        // Unseen alerts (a missing table just means none yet).
+        let (alertData, alertStatus, alertError) = await rawRequest(
+            "GET", "elder_alerts?elder_id=in.(\(ids))&seen_at=is.null&order=created_at.desc&limit=20", body: nil)
+        if alertError == nil, (200..<300).contains(alertStatus) {
+            let parser = ISO8601DateFormatter()
+            parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            alerts = Self.rows(alertData).compactMap { row in
+                guard let aid = row["id"] as? String, !seenAlertIds.contains(aid),
+                      let eid = row["elder_id"] as? String else { return nil }
+                let stamp = row["created_at"] as? String ?? ""
+                return ElderAlert(id: aid, elderId: eid, kind: row["kind"] as? String ?? "otro",
+                                  message: row["message"] as? String ?? "",
+                                  createdAt: parser.date(from: stamp) ?? Self.iso.date(from: stamp))
+            }
+        }
+        await refreshHomeV2(ids: ids)
         cloud = .ok(Date())
+        PhotoOutbox.shared.kick(self)
     }
 
     // MARK: HTTP
@@ -715,7 +940,7 @@ final class FamilyStore: ObservableObject {
         return .sent
     }
 
-    private func rawRequest(_ method: String, _ path: String, body: [String: Any]?,
+    func rawRequest(_ method: String, _ path: String, body: [String: Any]?,
                             prefer: String? = nil) async -> (Data?, Int, String?) {
         guard let url = URL(string: "\(supabaseUrl)/rest/v1/\(path)") else {
             return (nil, 0, "la dirección de la nube no es válida.")
@@ -735,7 +960,7 @@ final class FamilyStore: ObservableObject {
         }
     }
 
-    private static func rows(_ data: Data?) -> [[String: Any]] {
+    static func rows(_ data: Data?) -> [[String: Any]] {
         guard let data, let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
         return arr
     }
@@ -866,7 +1091,7 @@ enum Seed {
     static let contacts: [ElderContact] = [
         ElderContact(elderId: "manolo", name: "Hijos", relation: "Hijos", phone: "+34 600 000 001", isSpeedDial: true, autoAnswer: true, sortOrder: 0, isSample: true),
         ElderContact(elderId: "manolo", name: "Nietos", relation: "Nietos", phone: "+34 600 000 002", isSpeedDial: true, autoAnswer: false, sortOrder: 1, isSample: true),
-        ElderContact(elderId: "manolo", name: "Casa", relation: "Fijo de casa", phone: "+34 910 000 003", isSpeedDial: true, autoAnswer: false, sortOrder: 2, isSample: true)
+        ElderContact(elderId: "manolo", name: "Casa", relation: "Fijo de casa", phone: "+34 600 000 003", isSpeedDial: true, autoAnswer: false, sortOrder: 2, isSample: true)
     ]
 
     static let reminders: [ElderReminder] = [

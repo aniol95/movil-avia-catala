@@ -1,9 +1,11 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @EnvironmentObject var store: FamilyStore
     @State private var tab = 0
     @State private var showCloud = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $tab) {
@@ -22,9 +24,13 @@ struct ContentView: View {
         }
         .tint(Brand.accent)
         .toggleStyle(SwitchToggleStyle(tint: Brand.callGreen))
-        .overlay(alignment: .top) { ToastView().padding(.top, 4) }
+        .onAppear { ToastWindow.shared.install(store) }
         .sheet(isPresented: $showCloud) { CloudSettingsView() }
         .task { await store.refresh() }
+        .task { PhotoOutbox.shared.attach(store) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { PhotoOutbox.shared.kick(store) }
+        }
         .environment(\.locale, Fmt.es)
     }
 }
@@ -154,6 +160,50 @@ struct ElderChip: View {
 }
 
 // MARK: - Toast
+
+/// Toasts get their own window above every sheet: a toast raised while a sheet is open (a photo
+/// refusal, «Foto quitada.», «Fotos enviadas a su móvil.») was drawn under it. The window lets
+/// every touch through except on the toast itself, and never becomes the key window.
+@MainActor
+final class ToastWindow {
+    static let shared = ToastWindow()
+    private var window: PassthroughWindow?
+
+    func install(_ store: FamilyStore) {
+        guard window == nil,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
+        else { return }
+        let w = PassthroughWindow(windowScene: scene)
+        w.windowLevel = .alert + 1
+        w.backgroundColor = .clear
+        let host = UIHostingController(rootView: ToastLayer(window: w).environmentObject(store))
+        host.view.backgroundColor = .clear
+        w.rootViewController = host
+        w.isHidden = false
+        window = w
+    }
+}
+
+/// Touches land here only on the toast; everywhere else they go to the app's window below.
+final class PassthroughWindow: UIWindow {
+    var toastFrame: CGRect = .null
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard toastFrame.contains(point) else { return nil }
+        return super.hitTest(point, with: event)
+    }
+}
+
+private struct ToastLayer: View {
+    let window: PassthroughWindow
+
+    var body: some View {
+        ToastView()
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { window.toastFrame = $0 }
+            .padding(.top, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
 
 struct ToastView: View {
     @EnvironmentObject var store: FamilyStore

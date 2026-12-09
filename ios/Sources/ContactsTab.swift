@@ -9,8 +9,22 @@ struct ContactsTab: View {
     var body: some View {
         let elder = store.currentElder
         let list = store.contacts(for: elder.id)
+        let pending = list.filter { !$0.isApproved }
+        let approvedIds = list.filter(\.isApproved).map(\.id)
 
         List {
+            if !pending.isEmpty {
+                Section {
+                    ForEach(pending) { c in
+                        PendingContactRow(contact: c, image: store.contactImage(c) ?? AbueloArt.avatar(for: c.name))
+                    }
+                } header: {
+                    Text("Dictados por voz")
+                } footer: {
+                    Text("Su móvil no los usa hasta que los apruebes.")
+                }
+            }
+
             Section {
                 SpeedDialPreview(elder: elder, contacts: store.speedDial(for: elder.id))
                     .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
@@ -33,7 +47,7 @@ struct ContactsTab: View {
                 }
                 ForEach(Array(list.enumerated()), id: \.element.id) { index, c in
                     Button { editing = c } label: {
-                        ContactRow(contact: c, position: index < 3 ? index + 1 : nil,
+                        ContactRow(contact: c, position: approvedIds.firstIndex(of: c.id).flatMap { $0 < 3 ? $0 + 1 : nil },
                                    image: store.contactImage(c) ?? AbueloArt.avatar(for: c.name))
                     }
                     .buttonStyle(.plain)
@@ -71,6 +85,30 @@ struct ContactsTab: View {
     }
 }
 
+/// A number she dictated by voice: the family approves it or deletes it.
+struct PendingContactRow: View {
+    @EnvironmentObject var store: FamilyStore
+    let contact: ElderContact
+    let image: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ContactRow(contact: contact, position: nil, image: image)
+            Text("Lo dictó por voz. Su móvil no lo usa hasta que lo apruebes.")
+                .font(.footnote)
+                .foregroundStyle(.orange)
+            HStack(spacing: 10) {
+                Button("Aprobar") { store.approveContact(contact) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Brand.callGreen)
+                Button("Borrar", role: .destructive) { store.deleteContacts([contact.id]) }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
 struct ContactRow: View {
     let contact: ElderContact
     let position: Int?
@@ -80,7 +118,7 @@ struct ContactRow: View {
         HStack(spacing: 12) {
             Avatar(name: contact.name, tint: tint, image: image, size: 46)
             VStack(alignment: .leading, spacing: 3) {
-                Text(contact.name).font(.body.weight(.semibold))
+                Text(FamilyLabels.forDisplay(contact.name)).font(.body.weight(.semibold))
                 Text([contact.relation, contact.phone].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -129,7 +167,7 @@ struct SpeedDialPreview: View {
                             .frame(width: 52, height: 52)
                             .overlay(Image(systemName: "plus").foregroundStyle(.secondary))
                     }
-                    Text(c.map { "\(i + 1) · \($0.name)" } ?? "\(i + 1) · Libre")
+                    Text(c.map { "\(i + 1) · \(FamilyLabels.forDisplay($0.name))" } ?? "\(i + 1) · Libre")
                         .font(.subheadline.weight(.bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -156,6 +194,15 @@ struct ContactEditor: View {
     @State private var confirmDelete = false
     @State private var pickedItem: PhotosPickerItem?
     @State private var pickedImage: UIImage?
+
+    /// «Quitar foto»: removed in the store, and from this editor's copy so «Guardar» cannot bring it back.
+    private func removePhoto() {
+        if store.contacts.contains(where: { $0.id == contact.id }) { store.removePhoto(.contacts, rowId: contact.id) }
+        pickedItem = nil
+        pickedImage = nil
+        contact.hasPhoto = false
+        contact.photoObject = nil
+    }
 
     private let relations = ["Hija", "Hijo", "Hijos", "Nieta", "Nieto", "Nietos", "Hermana", "Hermano", "Vecina", "Médico", "Casa"]
 
@@ -184,6 +231,11 @@ struct ContactEditor: View {
                 Section {
                     TextField("Nombre que verá (p. ej. Carmen)", text: $contact.name)
                         .textContentType(.name)
+                        // At most 10 characters, no emoji (spec §5.4): what fits on her screen.
+                        .onChange(of: contact.name) { _, v in
+                            let kept = FamilyLabels.filterInput(v)
+                            if kept != v { contact.name = kept }
+                        }
                     TextField("Teléfono", text: $contact.phone)
                         .keyboardType(.phonePad)
                         .textContentType(.telephoneNumber)
@@ -208,14 +260,15 @@ struct ContactEditor: View {
                     Text("Cuando llame esta persona, su móvil lo anuncia en voz alta y descuelga a los 4 segundos en manos libres. Ideal para hijos y nietos.")
                 }
 
-                if pickedImage != nil || contact.hasPhoto {
+                let stored = store.contacts.first { $0.id == contact.id }
+                if pickedImage != nil || contact.hasPhoto || stored?.hasPhoto == true || stored?.photoObject != nil {
                     Section {
-                        Label(AbueloArt.avatarKey(for: contact.name) != nil
-                              ? "La foto se queda en este iPhone. Todavía no se envía a su móvil, que muestra su dibujo."
-                              : "La foto se queda en este iPhone. Todavía no se envía a su móvil, que muestra las iniciales.",
-                              systemImage: "info.circle")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        PhotoStatusView(kind: .contacts, rowId: contact.id, elderId: contact.elderId,
+                                        picked: pickedImage != nil,
+                                        removeTitle: PhotoCopy.removeFaceTitle(contact.name),
+                                        removeMessage: PhotoCopy.removeFaceMessage(
+                                            hasDrawing: AbueloArt.avatarKey(for: contact.name) != nil),
+                                        onRemove: removePhoto)
                     }
                 }
 
@@ -233,7 +286,15 @@ struct ContactEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") {
-                        contact.name = contact.name.trimmingCharacters(in: .whitespaces)
+                        // Cleaned only when typed here: an old long name stays whole when only the number changes.
+                        let stored = store.contacts.first { $0.id == contact.id }?.name
+                        contact.name = FamilyLabels.nameToSave(contact.name, stored: stored)
+                        // A new contact's initials colour is stored once (avatar_index, 012): the next colour
+                        // of her list. An existing one without it keeps the colour of its place.
+                        if isNew, contact.avatarIndex == nil,
+                           store.elders.first(where: { $0.id == contact.elderId })?.homeV2 != nil {
+                            contact.avatarIndex = store.contacts(for: contact.elderId).count % 5
+                        }
                         store.saveContact(contact, photo: pickedImage)
                         dismiss()
                     }

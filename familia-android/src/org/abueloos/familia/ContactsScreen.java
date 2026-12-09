@@ -174,7 +174,7 @@ final class ContactsScreen {
         }
         face.addView(circle, new LinearLayout.LayoutParams(size, size));
 
-        String label = (i + 1) + " · " + (c != null ? c.name : "Libre");
+        String label = (i + 1) + " · " + (c != null ? FamilyLabels.forDisplay(c.name) : "Libre");
         TextView t = Ui.text(a, label, 14, c == null ? Ui.TEXT_SECONDARY : Ui.TEXT, true);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setSingleLine(true);
@@ -195,8 +195,11 @@ final class ContactsScreen {
     private static View contactRow(MainActivity a, Models.Elder e, List<Models.Contact> list, int index,
                                    boolean ordering) {
         Models.Contact c = list.get(index);
-        Integer position = index < 3 ? index + 1 : null;
-        int tint = position != null ? Ui.SPEED_DIAL[index] : GREY;
+        // Her phone skips numbers still waiting for approval, so count only approved ones.
+        int approvedBefore = 0;
+        for (int i = 0; i < index; i++) if (list.get(i).approved) approvedBefore++;
+        Integer position = c.approved && approvedBefore < 3 ? approvedBefore + 1 : null;
+        int tint = position != null ? Ui.SPEED_DIAL[approvedBefore] : GREY;
 
         LinearLayout r = Ui.row(a);
         r.setPadding(Ui.dp(a, 16), Ui.dp(a, 12), Ui.dp(a, ordering ? 8 : 16), Ui.dp(a, 12));
@@ -208,13 +211,22 @@ final class ContactsScreen {
         r.addView(avatar, alp);
 
         LinearLayout col = Ui.vertical(a);
-        TextView name = Ui.text(a, c.name.isEmpty() ? "Sin nombre" : c.name, 16, Ui.TEXT, true);
+        TextView name = Ui.text(a, c.name.isEmpty() ? "Sin nombre" : FamilyLabels.forDisplay(c.name), 16, Ui.TEXT, true);
         col.addView(name);
         String sub = joinNonEmpty(c.relation, c.phone);
         if (!sub.isEmpty()) {
             TextView s = Ui.caption(a, sub);
             s.setPadding(0, Ui.dp(a, 2), 0, 0);
             col.addView(s);
+        }
+        if (!c.approved) {
+            TextView why = Ui.caption(a, "Lo dictó por voz. Su móvil no lo usa hasta que lo apruebes.");
+            why.setTextColor(Ui.ORANGE);
+            why.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 6));
+            col.addView(why);
+            TextView approve = Ui.primaryButton(a, "Aprobar", Ui.CALL_GREEN,
+                    v -> a.store().approveContact(c.id));
+            col.addView(approve, Ui.wrap());
         }
         if (c.autoAnswer) {
             LinearLayout pill = Ui.pill(a, R.drawable.ic_speaker, "Descuelga solo", Ui.CALL_GREEN);
@@ -316,7 +328,11 @@ final class ContactsScreen {
         FamilyStore store = a.store();
         Ui.Sheet sheet = new Ui.Sheet(a, isNew ? "Nuevo contacto" : "Editar contacto", "Guardar");
         openEditor = sheet;
-        sheet.dialog.setOnDismissListener(d -> { if (openEditor == sheet) openEditor = null; });
+        final FamilyStore.Listener[] storeListener = {null};
+        sheet.dialog.setOnDismissListener(d -> {
+            if (openEditor == sheet) openEditor = null;
+            if (storeListener[0] != null) store.removeListener(storeListener[0]);
+        });
         LinearLayout body = sheet.body();
         final Bitmap[] picked = {null};
 
@@ -345,6 +361,9 @@ final class ContactsScreen {
         EditText nameField = Ui.textField(a, "Nombre que verá (p. ej. Carmen)", contact.name,
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         fields.addView(nameField);
+        TextView nameRule = Ui.caption(a, "Hasta " + FamilyLabels.MAX + " letras y sin emojis: es lo que cabe en su pantalla.");
+        nameRule.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), Ui.dp(a, 10));
+        fields.addView(nameRule);
         fields.addView(Ui.divider(a, 16));
         EditText phoneField = Ui.textField(a, "Teléfono", contact.phone, InputType.TYPE_CLASS_PHONE);
         fields.addView(phoneField);
@@ -394,6 +413,21 @@ final class ContactsScreen {
         TextView photoNote = Ui.caption(a, "");
         photoRow.addView(photoNote, Ui.weight1());
         photoCard.addView(photoRow, Ui.matchWrap());
+        LinearLayout photoButtons = Ui.row(a);
+        PhotoOutbox outbox = PhotoOutbox.get(a);
+        TextView sendButton = Ui.secondaryButton(a, "Mandarla a su móvil", Ui.PHOTOS_BLUE,
+                v -> outbox.sendLocalOne(store, PhotoRules.KIND_CONTACTS, contact.id, contact.elderId));
+        TextView retryButton = Ui.secondaryButton(a, "Reintentar", Ui.PHOTOS_BLUE,
+                v -> outbox.retryRow(store, PhotoRules.KIND_CONTACTS, contact.id));
+        TextView removePhotoButton = Ui.secondaryButton(a, "Quitar foto", Ui.DANGER, null);
+        for (TextView b : new TextView[]{sendButton, retryButton, removePhotoButton}) {
+            LinearLayout.LayoutParams pblp = Ui.wrap();
+            pblp.rightMargin = Ui.dp(a, 8);
+            photoButtons.addView(b, pblp);
+        }
+        LinearLayout.LayoutParams pbrlp = Ui.matchWrap();
+        pbrlp.topMargin = Ui.dp(a, 10);
+        photoCard.addView(photoButtons, pbrlp);
         body.addView(photoCard);
 
         // Delete (existing contacts)
@@ -406,7 +440,9 @@ final class ContactsScreen {
         Runnable refresh = () -> {
             // Avatar: picked photo, else saved photo, else the phone's art, else initials.
             avatarHolder.removeAllViews();
-            Bitmap img = picked[0] != null ? picked[0] : store.contactPhoto(contact);
+            Models.Contact live = store.contact(contact.id);
+            Models.Contact shown = live != null ? live : contact;
+            Bitmap img = picked[0] != null ? picked[0] : store.contactPhoto(shown);
             if (img == null) img = ArtImages.get(a, ArtImages.avatarResFor(contact.name));
             String shownName = contact.name.trim().isEmpty() ? "?" : contact.name;
             View av = Ui.avatar(a, shownName, Ui.NIGHT, img, 104);
@@ -429,35 +465,73 @@ final class ContactsScreen {
                 chip.setBackground(Ui.pressable(sel ? Ui.ACCENT : Ui.FILL, Ui.dp(a, 16)));
             }
 
-            // Photo note
-            boolean hasPhoto = picked[0] != null || contact.hasPhoto;
-            photoCard.setVisibility(hasPhoto ? View.VISIBLE : View.GONE);
-            photoNote.setText(ArtImages.avatarResFor(contact.name) != 0
-                    ? "La foto se queda en este móvil. Todavía no se envía a su móvil, que muestra su dibujo."
-                    : "La foto se queda en este móvil. Todavía no se envía a su móvil, que muestra las iniciales.");
+            // Photo note: where the photo is (sent, sending, only here) and what can be done.
+            boolean hasPhoto = picked[0] != null || shown.hasPhoto || !shown.photoObject.isEmpty();
+            PhotoOutbox.Note note = outbox.note(store, PhotoRules.KIND_CONTACTS, contact.id, contact.elderId,
+                    shown.hasPhoto, shown.photoObject, picked[0] != null);
+            photoCard.setVisibility(hasPhoto && note != null ? View.VISIBLE : View.GONE);
+            photoNote.setText(note == null ? "" : note.text);
+            sendButton.setVisibility(note != null && note.offerSend ? View.VISIBLE : View.GONE);
+            retryButton.setVisibility(note != null && note.offerRetry ? View.VISIBLE : View.GONE);
 
             sheet.setConfirmEnabled(!contact.name.trim().isEmpty() && !contact.phone.trim().isEmpty());
         };
 
-        nameField.addTextChangedListener(watcher(s -> { contact.name = s; refresh.run(); }));
+        nameField.addTextChangedListener(watcher(s -> {
+            // At most 10 characters, no emoji (spec §5.4): rewritten in place while typing.
+            String kept = FamilyLabels.filterInput(s);
+            if (!kept.equals(s)) {
+                nameField.setText(kept);
+                nameField.setSelection(kept.length());
+                return;
+            }
+            contact.name = s;
+            refresh.run();
+        }));
         phoneField.addTextChangedListener(watcher(s -> { contact.phone = s; refresh.run(); }));
         relationField.addTextChangedListener(watcher(s -> { contact.relation = s; refresh.run(); }));
 
         View.OnClickListener pick = v -> a.pickImage(img -> {
             if (!sheet.dialog.isShowing() || img == null) return;
+            if (PhotoEncoder.isBlank(img)) {
+                a.onToast("Esta foto está casi negra. Su móvil no la enseñaría.", FamilyStore.TOAST_WARNING);
+                return;
+            }
             picked[0] = img;
             refresh.run();
         });
+        removePhotoButton.setOnClickListener(v -> {
+            String who = contact.name.trim().isEmpty() ? "este contacto" : contact.name.trim();
+            String back = ArtImages.avatarResFor(contact.name) != 0
+                    ? "En su móvil volverá a salir su dibujo." : "En su móvil volverán a salir sus iniciales.";
+            Ui.confirm(a, "¿Quitar la foto de " + who + "?", back, "Quitar", () -> {
+                if (store.contact(contact.id) != null) store.removePhoto(PhotoRules.KIND_CONTACTS, contact.id);
+                // The editor's copy too, or saving would bring the old photo back here.
+                picked[0] = null;
+                contact.hasPhoto = false;
+                contact.photoObject = "";
+                refresh.run();
+            });
+        });
+        storeListener[0] = refresh::run;
+        store.addListener(storeListener[0]);
         avatarHolder.setOnClickListener(pick);
         pickLabel.setOnClickListener(pick);
 
         sheet.setOnConfirm(() -> {
-            String name = contact.name.trim();
+            // Cleaned only when typed here: an old long name stays whole when only the number changes.
+            Models.Contact stored = store.contact(contact.id);
+            String name = FamilyLabels.nameToSave(contact.name, stored == null ? null : stored.name);
             String phone = contact.phone.trim();
             if (name.isEmpty() || phone.isEmpty()) return;
             contact.name = name;
             contact.phone = phone;
             contact.relation = contact.relation.trim();
+            // A new contact's initials colour is stored once (avatar_index, 012): the next colour of
+            // her list. An existing one without it keeps the colour of its place, as her phone draws it.
+            if (isNew && contact.avatarIndex < 0 && HomeV2.supported(store.elder(contact.elderId))) {
+                contact.avatarIndex = store.contactsFor(contact.elderId).size() % 5;
+            }
             store.saveContact(contact, picked[0]);
             sheet.dismiss();
         });

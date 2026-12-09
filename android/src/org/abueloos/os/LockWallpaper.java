@@ -8,20 +8,17 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 
 import java.io.IOException;
 
-/** Puts the family photo, with "AbueloOS / open source", on the lock screen (the first screen after power-on). */
+/** Puts the family photo, with the "AbueloOS" wordmark, on the lock screen (seen only while the family has the phone). */
 final class LockWallpaper {
     private static final float SCRIM_FROM = 0.50f;
     /** The lock screen clock sits in the top third; darken it so the white digits read over a bright photo. */
     private static final float CLOCK_SCRIM_TO = 0.46f;
     private static final float CLOCK_SCRIM_SOLID = 0.60f;
     private static final float TITLE_Y = 0.70f;
-    private static final float SUBTITLE_Y = 0.745f;
     private static final float TITLE_SIZE = 0.12f;
-    private static final float SUBTITLE_SIZE = 0.055f;
 
     private LockWallpaper() {}
 
@@ -47,12 +44,9 @@ final class LockWallpaper {
         p.setColor(c.getColor(R.color.on_photo));
         p.setTextAlign(Paint.Align.CENTER);
         p.setShadowLayer(w * 0.01f, 0, w * 0.002f, c.getColor(R.color.photo_text_shadow));
-        p.setTypeface(Typeface.create(Typeface.DEFAULT, Ui.WEIGHT_HEAVY, false));
+        p.setTypeface(Ui.font(c, Ui.WEIGHT_HEAVY));
         p.setTextSize(w * TITLE_SIZE);
         canvas.drawText(c.getString(R.string.lock_title), w / 2f, h * TITLE_Y, p);
-        p.setTypeface(Typeface.create(Typeface.DEFAULT, Ui.WEIGHT_SEMIBOLD, false));
-        p.setTextSize(w * SUBTITLE_SIZE);
-        canvas.drawText(c.getString(R.string.lock_subtitle), w / 2f, h * SUBTITLE_Y, p);
 
         WallpaperManager.getInstance(c).setBitmap(bmp, null, true, WallpaperManager.FLAG_LOCK);
         bmp.recycle();

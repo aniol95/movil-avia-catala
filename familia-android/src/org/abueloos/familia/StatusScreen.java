@@ -69,11 +69,34 @@ final class StatusScreen {
         List<Models.Geofence> zones = store.geofencesFor(e.id);
 
         if (!store.hasLiveData()) page.addView(demoNotice(a, store));
+        for (Models.ElderAlert al : store.alertsFor(e.id)) page.addView(alertCard(a, store, al));
         page.addView(heroCard(a, store, e));
         page.addView(locationCard(a, store, e, zones));
         page.addView(callCard(a, store, e));
+        page.addView(ExpiredNoticesCard.build(a, store, e));
+        page.addView(AlbumCard.build(a, store, e));
         page.addView(quietPlacesCard(a, store, e, zones));
         return Ui.scroll(a, page);
+    }
+
+    /** Red card for something worrying she told the voice assistant; "Visto" hides it for the whole family. */
+    private static View alertCard(MainActivity a, FamilyStore store, Models.ElderAlert al) {
+        LinearLayout card = Ui.tintedCard(a, Ui.DANGER);
+        TextView title = Ui.text(a, "⚠️ " + al.title(), 17, Ui.DANGER, true);
+        card.addView(title);
+        String when = al.createdAt > 0
+                ? android.text.format.DateUtils.getRelativeTimeSpanString(al.createdAt).toString() : "";
+        String body = al.message.isEmpty() ? when : al.message + (when.isEmpty() ? "" : " · " + when);
+        if (!body.isEmpty()) {
+            TextView t = Ui.body(a, body);
+            t.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 10));
+            card.addView(t);
+        }
+        card.addView(Ui.primaryButton(a, "Visto", Ui.DANGER, v -> store.markAlertSeen(al.id)), Ui.wrap());
+        LinearLayout.LayoutParams lp = Ui.matchWrap();
+        lp.bottomMargin = Ui.dp(a, 12);
+        card.setLayoutParams(lp);
+        return card;
     }
 
     // ==========================================================================================

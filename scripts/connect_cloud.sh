@@ -63,7 +63,7 @@ if [ "$HTTP" != "200" ]; then
   echo "    The cloud answered HTTP $HTTP. Check the URL and key."; exit 1
 fi
 if [ "$ROWS" = "[]" ]; then
-  echo "    No elder '$ELDER' visible: run all the migrations (001, 002, 003) and check the id."; exit 1
+  echo "    No elder '$ELDER' visible: run all the migrations in backend/supabase/migrations and check the id."; exit 1
 fi
 echo "    OK"
 

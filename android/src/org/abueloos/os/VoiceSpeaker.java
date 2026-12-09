@@ -14,6 +14,8 @@ public final class VoiceSpeaker {
     private static final String TAG = "AbueloVoice";
     private static TextToSpeech tts;
     private static boolean ttsReady = false;
+    /** Set by engineFailed; read right after the engine is constructed. */
+    private static boolean initFailed = false;
     private static String pendingText = null;
 
     private VoiceSpeaker() {}
@@ -23,35 +25,53 @@ public final class VoiceSpeaker {
         Context app = c.getApplicationContext();
         if (tts == null) {
             pendingText = humanizePhoneNumbersForSpeech(text);
+            pendingDone = null;
             AbueloCoreService.enforceSafeState(app, "tts_init");
-            tts = new TextToSpeech(app, status -> {
+            initFailed = false;
+            TextToSpeech created = new TextToSpeech(app, status -> {
                 synchronized (VoiceSpeaker.class) {
-                    if (status == TextToSpeech.SUCCESS && tts != null) {
+                    if (status != TextToSpeech.SUCCESS) {
+                        engineFailed(status);
+                        return;
+                    }
+                    if (tts != null) {
                         Locale es = new Locale("es", "ES");
                         tts.setLanguage(es);
                         selectWarmestSpanishVoice(tts);
                         tts.setSpeechRate(0.91f);
                         tts.setPitch(0.98f);
                         ttsReady = true;
+                        tts.setOnUtteranceProgressListener(new FocusReleaser(app));
                         if (pendingText != null) {
-                            tts.speak(pendingText, TextToSpeech.QUEUE_FLUSH, null, "abuelo_utt");
+                            speakNow(app, pendingText, pendingDone);
                             pendingText = null;
+                            pendingDone = null;
                         }
                     }
                 }
             });
+            // With no engine at all the failure arrives inside the constructor, before the assignment.
+            if (initFailed) {
+                created.shutdown();
+            } else {
+                tts = created;
+            }
         } else if (ttsReady) {
             AbueloCoreService.enforceSafeState(app, "tts_speak");
-            tts.speak(humanizePhoneNumbersForSpeech(text), TextToSpeech.QUEUE_FLUSH, null, "abuelo_utt");
+            speakNow(app, humanizePhoneNumbersForSpeech(text), null);
         } else {
             pendingText = humanizePhoneNumbersForSpeech(text);
+            pendingDone = null;
         }
     }
 
+    /** Cuts the voice now, including a sentence still waiting for the engine to start. */
     public static synchronized void stop() {
         if (tts != null && ttsReady) {
             tts.stop();
         }
+        pendingText = null;
+        pendingDone = null;
     }
 
     private static void selectWarmestSpanishVoice(TextToSpeech engine) {
@@ -81,6 +101,26 @@ public final class VoiceSpeaker {
         } catch (RuntimeException ignored) {}
     }
 
+    /**
+     * The engine did not start: forget the waiting sentence and the engine, so isSpeaking() is
+     * false again and the next speak() tries a fresh engine.
+     */
+    private static void engineFailed(int status) {
+        Log.w(TAG, "text-to-speech engine failed to start: " + status);
+        initFailed = true;
+        pendingText = null;
+        pendingDone = null;
+        ttsReady = false;
+        if (tts != null) {
+            try {
+                tts.shutdown();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "engine shutdown failed", e);
+            }
+            tts = null;
+        }
+    }
+
     private static final String[] SPANISH_DIGITS = {
             "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"
     };
@@ -89,8 +129,8 @@ public final class VoiceSpeaker {
             "(?<![0-9:])(?:\\+34[\\s-]*)?([0-9][0-9\\s-]{5,16}[0-9])(?![0-9:])");
 
     /**
-     * Converts any 6..13 digit phone number (e.g. "622 331 204") into natural Spanish blocks of three
-     * ("seis dos dos, tres tres uno, dos cero cuatro") so TTS never says "seiscientos millones...".
+     * Converts any 6..13 digit phone number (e.g. "600 000 001") into natural Spanish blocks of three
+     * ("seis cero cero, cero cero cero, cero cero uno") so TTS never says "seiscientos millones...".
      */
     public static String humanizePhoneNumbersForSpeech(String text) {
         if (text == null || text.isEmpty()) return "";
@@ -115,5 +155,136 @@ public final class VoiceSpeaker {
         }
         m.appendTail(out);
         return out.toString();
+    }
+
+    // --- Audio focus, speech that waits for the end of a call, and "speak, then" ----------------
+
+    /** How long an ambient sentence held during a call may wait; older ones are dropped. */
+    public static final long AMBIENT_MAX_WAIT_MS = 120_000L;
+    private static final long AMBIENT_POLL_MS = 1_000L;
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final java.util.Map<String, Runnable> DONE_CALLBACKS = new java.util.HashMap<>();
+    private static Runnable pendingDone = null;
+    private static String lastUtteranceId = null;
+    private static int utteranceSeq = 0;
+    private static String ambientText = null;
+    private static long ambientQueuedAt = 0L;
+    private static Context ambientContext = null;
+
+    /** Every utterance takes transient focus first, so music ducks instead of talking over her. */
+    private static void speakNow(Context app, String spoken, Runnable onDone) {
+        utteranceSeq++;
+        String id = "abuelo_utt_" + utteranceSeq;
+        lastUtteranceId = id;
+        if (onDone != null) DONE_CALLBACKS.put(id, onDone);
+        AudioFocus.speech(app);
+        if (tts.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
+            // Nothing will be spoken, so no progress callback will ever give the focus back.
+            Log.w(TAG, "text-to-speech refused the sentence");
+            DONE_CALLBACKS.remove(id);
+            lastUtteranceId = null;
+            AudioFocus.releaseSpeech(app);
+        }
+    }
+
+    /**
+     * Speech nobody asked for with a tap (reminders, notice read-aloud, radio and assistant replies).
+     * During a call (and its end card) it waits; once the call screen is done it is spoken, or
+     * dropped if it waited longer than AMBIENT_MAX_WAIT_MS. Only the newest waiting sentence is kept.
+     */
+    public static synchronized void speakAmbient(Context c, String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        Context app = c.getApplicationContext();
+        if (!StatusCenter.isInCall(app) && !InCallActivity.endCardBusy()) {
+            speak(app, text);
+            return;
+        }
+        boolean polling = ambientText != null;
+        ambientText = text;
+        ambientQueuedAt = android.os.SystemClock.uptimeMillis();
+        ambientContext = app;
+        if (!polling) MAIN.postDelayed(VoiceSpeaker::checkAmbient, AMBIENT_POLL_MS);
+    }
+
+    /** True while an ambient sentence is waiting for a call to end. */
+    public static synchronized boolean hasWaitingAmbient() {
+        return ambientText != null;
+    }
+
+    private static synchronized void checkAmbient() {
+        if (ambientText == null || ambientContext == null) return;
+        if (StatusCenter.callScreenBusy(ambientContext)) { // the call, its end card or its sentence
+            MAIN.postDelayed(VoiceSpeaker::checkAmbient, AMBIENT_POLL_MS);
+            return;
+        }
+        String text = ambientText;
+        boolean fresh = android.os.SystemClock.uptimeMillis() - ambientQueuedAt <= AMBIENT_MAX_WAIT_MS;
+        Context app = ambientContext;
+        ambientText = null;
+        ambientContext = null;
+        if (fresh) speak(app, text);
+    }
+
+    /**
+     * Speaks like speak(), then runs onDone on the main thread when this sentence finishes.
+     * onDone never runs if the sentence is cut short by stop() or by a newer sentence.
+     */
+    public static synchronized void speakThen(Context c, String text, Runnable onDone) {
+        speak(c, text);
+        if (onDone == null || text == null || text.trim().isEmpty()) return;
+        if (pendingText != null) {
+            pendingDone = onDone;
+        } else if (lastUtteranceId != null) {
+            DONE_CALLBACKS.put(lastUtteranceId, onDone);
+        }
+    }
+
+    /** True while the text-to-speech voice is talking (or about to, once the engine is ready). */
+    public static synchronized boolean isSpeaking() {
+        if (pendingText != null) return true;
+        return tts != null && ttsReady && tts.isSpeaking();
+    }
+
+    private static final class FocusReleaser extends android.speech.tts.UtteranceProgressListener {
+        private final Context app;
+
+        FocusReleaser(Context app) {
+            this.app = app;
+        }
+
+        @Override
+        public void onStart(String utteranceId) {}
+
+        @Override
+        public void onDone(String utteranceId) {
+            finished(utteranceId, true);
+        }
+
+        @Override
+        @Deprecated
+        public void onError(String utteranceId) {
+            finished(utteranceId, false);
+        }
+
+        @Override
+        public void onError(String utteranceId, int errorCode) {
+            finished(utteranceId, false);
+        }
+
+        @Override
+        public void onStop(String utteranceId, boolean interrupted) {
+            finished(utteranceId, false);
+        }
+
+        private void finished(String utteranceId, boolean completed) {
+            Runnable done;
+            synchronized (VoiceSpeaker.class) {
+                done = DONE_CALLBACKS.remove(utteranceId);
+                if (utteranceId != null && utteranceId.equals(lastUtteranceId)) {
+                    AudioFocus.releaseSpeech(app);
+                }
+            }
+            if (completed && done != null) MAIN.post(done);
+        }
     }
 }

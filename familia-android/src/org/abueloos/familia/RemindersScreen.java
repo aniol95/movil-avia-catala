@@ -271,7 +271,11 @@ final class RemindersScreen {
 
         Ui.Sheet sheet = new Ui.Sheet(a, isNew ? "Nueva medicina" : "Cambiar medicina", "Guardar");
         openSheet = sheet;
-        sheet.dialog.setOnDismissListener(d -> { if (openSheet == sheet) openSheet = null; });
+        final FamilyStore.Listener[] storeListener = {null};
+        sheet.dialog.setOnDismissListener(d -> {
+            if (openSheet == sheet) openSheet = null;
+            if (storeListener[0] != null) store.removeListener(storeListener[0]);
+        });
         LinearLayout body = sheet.body();
         final Bitmap[] picked = {null};
 
@@ -362,25 +366,70 @@ final class RemindersScreen {
         LinearLayout.LayoutParams thlp = new LinearLayout.LayoutParams(Ui.dp(a, 40), Ui.dp(a, 40));
         thlp.leftMargin = Ui.dp(a, 10);
         photoRow.addView(thumb, thlp);
+        // Where the box photo is (sent, sending, only here) and what can be done with it.
+        LinearLayout photoStatus = Ui.vertical(a);
+        photoStatus.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), Ui.dp(a, 12));
+        TextView photoNote = Ui.caption(a, "");
+        photoStatus.addView(photoNote, Ui.matchWrap());
+        LinearLayout photoButtons = Ui.row(a);
+        PhotoOutbox outbox = PhotoOutbox.get(a);
+        TextView sendButton = Ui.secondaryButton(a, "Mandarla a su móvil", Ui.PHOTOS_BLUE,
+                v -> outbox.sendLocalOne(store, PhotoRules.KIND_REMINDERS, r.id, r.elderId));
+        TextView retryButton = Ui.secondaryButton(a, "Reintentar", Ui.PHOTOS_BLUE,
+                v -> outbox.retryRow(store, PhotoRules.KIND_REMINDERS, r.id));
+        TextView removePhotoButton = Ui.secondaryButton(a, "Quitar foto", Ui.DANGER, null);
+        for (TextView b : new TextView[]{sendButton, retryButton, removePhotoButton}) {
+            LinearLayout.LayoutParams pblp = Ui.wrap();
+            pblp.rightMargin = Ui.dp(a, 8);
+            photoButtons.addView(b, pblp);
+        }
+        LinearLayout.LayoutParams pbrlp = Ui.matchWrap();
+        pbrlp.topMargin = Ui.dp(a, 8);
+        photoStatus.addView(photoButtons, pbrlp);
         Runnable refreshPhoto = () -> {
-            Bitmap img = picked[0] != null ? picked[0] : store.boxPhoto(r);
-            boolean has = img != null || r.hasBoxPhoto;
+            Models.Reminder live = store.reminder(r.id);
+            Models.Reminder shown = live != null ? live : r;
+            Bitmap img = picked[0] != null ? picked[0] : store.boxPhoto(shown);
+            boolean has = img != null || shown.hasBoxPhoto;
             photoLabel.setText(has ? "Cambiar foto de la caja" : "Foto de la caja");
             photoRow.setContentDescription(has ? "Cambiar foto de la caja" : "Elegir foto de la caja");
             thumb.setImageBitmap(img);
             thumb.setVisibility(img != null ? View.VISIBLE : View.GONE);
+            PhotoOutbox.Note note = outbox.note(store, PhotoRules.KIND_REMINDERS, r.id, r.elderId,
+                    shown.hasBoxPhoto, shown.photoObject, picked[0] != null);
+            boolean anyPhoto = picked[0] != null || shown.hasBoxPhoto || !shown.photoObject.isEmpty();
+            photoStatus.setVisibility(anyPhoto && note != null ? View.VISIBLE : View.GONE);
+            photoNote.setText(note == null ? "" : note.text);
+            sendButton.setVisibility(note != null && note.offerSend ? View.VISIBLE : View.GONE);
+            retryButton.setVisibility(note != null && note.offerRetry ? View.VISIBLE : View.GONE);
         };
         Ui.makePressable(photoRow, v -> a.pickImage(img -> {
             if (!sheet.dialog.isShowing() || img == null) return;
+            if (PhotoEncoder.isBlank(img)) {
+                a.onToast("Esta foto está casi negra. Su móvil no la enseñaría.", FamilyStore.TOAST_WARNING);
+                return;
+            }
             picked[0] = img;
             refreshPhoto.run();
         }));
+        removePhotoButton.setOnClickListener(v -> Ui.confirm(a, "¿Quitar la foto de la caja?",
+                "Su móvil dejará de enseñarla.", "Quitar", () -> {
+                    if (store.reminder(r.id) != null) store.removePhoto(PhotoRules.KIND_REMINDERS, r.id);
+                    // The editor's copy too, or saving would bring the old photo back here.
+                    picked[0] = null;
+                    r.hasBoxPhoto = false;
+                    r.photoObject = "";
+                    refreshPhoto.run();
+                }));
         refreshPhoto.run();
+        storeListener[0] = refreshPhoto::run;
+        store.addListener(storeListener[0]);
         aidsCard.addView(photoRow, Ui.matchWrap());
+        aidsCard.addView(photoStatus, Ui.matchWrap());
         LinearLayout.LayoutParams alp = Ui.matchWrap();
         alp.bottomMargin = 0;
         body.addView(aidsCard, alp);
-        body.addView(footerWithGap(a, "La foto se guarda en este móvil. Todavía no se envía a su móvil."));
+        body.addView(footerWithGap(a, "La foto de la caja se envía a su móvil y sale cuando toca tomarla."));
 
         // Delete
         if (!isNew) {

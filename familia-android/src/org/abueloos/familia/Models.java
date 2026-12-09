@@ -90,7 +90,8 @@ final class Models {
         boolean isSample;
 
         /**
-         * Extra cloud columns of the elders table that this class does not model as fields.
+         * Cloud columns of the elders table that this class does not model as fields, kept here
+         * so a save never drops them.
          * Values are JSON scalars (String / Boolean / Number). Persisted in the snapshot.
          */
         JSONObject extras = new JSONObject();
@@ -176,6 +177,26 @@ final class Models {
     // ------------------------------------------------------------------------------------------
     // Contact (elder_contacts)
 
+    /** Something worrying the grandparent told the voice assistant (public.elder_alerts, unseen only). */
+    static final class ElderAlert {
+        String id = "";
+        String elderId = "";
+        /** caida, salud, perdido, estafa or otro */
+        String kind = "otro";
+        String message = "";
+        long createdAt;
+
+        String title() {
+            switch (kind) {
+                case "caida": return "Dice que se ha caído";
+                case "salud": return "Dice que no se encuentra bien";
+                case "perdido": return "Dice que está perdido";
+                case "estafa": return "Posible intento de estafa";
+                default: return "Aviso del asistente";
+            }
+        }
+    }
+
     static final class Contact {
         String id = newId();
         String elderId = "";
@@ -185,16 +206,30 @@ final class Models {
         boolean isSpeedDial = true;
         boolean autoAnswer;
         int sortOrder;
-        /** A face photo stored only on this device (FamilyStore.contactPhoto). */
+        /** A face photo stored on this device (FamilyStore.contactPhoto). */
         boolean hasPhoto;
+        /** The last cloud object path of the face this device knows ("" = none). Never in payload(). */
+        String photoObject = "";
         /** Example row that only exists on this device; dropped when the cloud connects. */
         boolean isSample;
+        /** False for a number the grandparent dictated by voice, until the family approves it.
+         *  Her phone ignores it until then (no face, no call, not trusted by the call filter). */
+        boolean approved = true;
+        /** The cloud row had the approved column. Clouds without it (no voice assistant) would
+         *  reject the whole save if we sent it, so it only goes back when it came in. */
+        boolean approvedKnown;
+        /** Colour of her initials circle, 0-4 (avatar_1 … avatar_5 on her phone); -1 = none stored.
+         *  Sent only when it came from the cloud or was picked here (clouds before 012 lack it). */
+        int avatarIndex = -1;
 
         Contact copy() {
             Contact c = new Contact();
             c.id = id; c.elderId = elderId; c.name = name; c.relation = relation; c.phone = phone;
             c.isSpeedDial = isSpeedDial; c.autoAnswer = autoAnswer; c.sortOrder = sortOrder;
-            c.hasPhoto = hasPhoto; c.isSample = isSample;
+            c.hasPhoto = hasPhoto; c.isSample = isSample; c.approved = approved;
+            c.approvedKnown = approvedKnown;
+            c.photoObject = photoObject;
+            c.avatarIndex = avatarIndex;
             return c;
         }
 
@@ -209,12 +244,15 @@ final class Models {
             o.put("is_speed_dial", isSpeedDial);
             o.put("auto_answer", autoAnswer);
             o.put("sort_order", sortOrder);
+            if (approvedKnown || !approved) o.put("approved", approved);
+            if (avatarIndex >= 0 && avatarIndex <= 4) o.put("avatar_index", avatarIndex);
             return o;
         }
 
         JSONObject toJson() throws JSONException {
             JSONObject o = payload();
             o.put("has_photo", hasPhoto);
+            o.put("photo_object", photoObject);
             o.put("is_sample", isSample);
             return o;
         }
@@ -230,7 +268,11 @@ final class Models {
             c.autoAnswer = o.optBoolean("auto_answer", false);
             c.sortOrder = o.optInt("sort_order", 99);
             c.hasPhoto = o.optBoolean("has_photo", false);
+            c.photoObject = o.isNull("photo_object") ? "" : o.optString("photo_object", "");
             c.isSample = o.optBoolean("is_sample", false);
+            c.approved = o.optBoolean("approved", true);
+            c.approvedKnown = o.has("approved");
+            c.avatarIndex = o.isNull("avatar_index") ? -1 : o.optInt("avatar_index", -1);
             return c;
         }
     }
@@ -249,8 +291,10 @@ final class Models {
         String timeHm = "09:00";
         String title = "";
         boolean isFastingAlert;
-        /** A photo of the box stored only on this device (FamilyStore.boxPhoto). */
+        /** A photo of the box stored on this device (FamilyStore.boxPhoto). */
         boolean hasBoxPhoto;
+        /** The last cloud object path of the box photo this device knows ("" = none). Never in payload(). */
+        String photoObject = "";
         /** "yyyy-MM-dd" of the last time the grandparent tapped SÍ on the phone. */
         String confirmedDate = "";
         boolean isSample;
@@ -267,6 +311,7 @@ final class Models {
             r.id = id; r.elderId = elderId; r.timeHm = timeHm; r.title = title;
             r.isFastingAlert = isFastingAlert; r.hasBoxPhoto = hasBoxPhoto;
             r.confirmedDate = confirmedDate; r.isSample = isSample;
+            r.photoObject = photoObject;
             return r;
         }
 
@@ -286,6 +331,7 @@ final class Models {
             JSONObject o = payload();
             o.remove("active");
             o.put("has_box_photo", hasBoxPhoto);
+            o.put("photo_object", photoObject);
             o.put("confirmed_date", confirmedDate);
             o.put("is_sample", isSample);
             return o;
@@ -299,6 +345,7 @@ final class Models {
             r.title = o.optString("title", "Medicina");
             r.isFastingAlert = o.optBoolean("is_fasting_alert", false);
             r.hasBoxPhoto = o.optBoolean("has_box_photo", false);
+            r.photoObject = o.isNull("photo_object") ? "" : o.optString("photo_object", "");
             r.confirmedDate = o.isNull("confirmed_date") ? "" : o.optString("confirmed_date", "");
             r.isSample = o.optBoolean("is_sample", false);
             return r;
@@ -397,6 +444,9 @@ final class Models {
     // ------------------------------------------------------------------------------------------
     // Home screen preview of the grandparent's phone (mirrors abueloos Tile.homeTiles)
 
+    /** Colour of the PREGUNTAR tile (same amber as on the phone). */
+    static final int ASK_GOLD = 0xFFB45309;
+
     static final class HomeTile {
         final String key;
         final String label;
@@ -416,28 +466,33 @@ final class Models {
     }
 
     /**
-     * Same order and rules as Tile.homeTiles() on the phone: LLAMAR,
-     * FOTOS, CÁMARA, then RADIO / MI BANCO / WHATSAPP when switched on, and AYUDA when the count is odd.
+     * Page 1 of her home as the new phone draws it (spec §6.1): the family's order (HomeV2.order),
+     * 6 cells, the last one «MÁS COSAS» when there are more buttons.
      */
     static List<HomeTile> homeTiles(Elder e) {
         List<HomeTile> list = new ArrayList<>();
-        list.add(new HomeTile("phone", "LLAMAR", R.drawable.art_tile_phone, R.drawable.ic_call, Ui.CALL_GREEN));
-        list.add(new HomeTile("photos", "FOTOS", R.drawable.art_tile_photos, R.drawable.ic_smartphone, Ui.PHOTOS_BLUE));
-        list.add(new HomeTile("camera", "CÁMARA", R.drawable.art_tile_camera, R.drawable.ic_smartphone, Ui.CAMERA_SLATE));
-        if (e.showRadioTile) {
-            list.add(new HomeTile("radio", "RADIO", R.drawable.art_tile_radio, R.drawable.ic_speaker, Ui.RADIO_WARM));
-        }
-        if (e.showBankTile) {
-            list.add(new HomeTile("bank", "MI BANCO", R.drawable.art_tile_bank, R.drawable.ic_church, Ui.BANK_NAVY));
-        }
-        if (e.showWhatsappTile) {
-            // The phone shows WhatsApp's own installed icon; here a bubble in WhatsApp green.
-            list.add(new HomeTile("whatsapp", "WHATSAPP", 0, R.drawable.ic_message, Ui.WHATSAPP_GREEN));
-        }
-        if (list.size() % 2 != 0) {
-            list.add(new HomeTile("sos", "AYUDA", R.drawable.art_tile_sos, R.drawable.ic_clinic, Ui.DANGER));
-        }
+        for (String key : HomeOrder.firstPage(HomeV2.order(e))) list.add(homeTile(e.id, key));
         return list;
+    }
+
+    /** What one button looks like in the previews and in the order list. */
+    static HomeTile homeTile(String elderId, String key) {
+        switch (key) {
+            case HomeOrder.PHONE: return new HomeTile(key, "LLAMAR", R.drawable.art_tile_phone, R.drawable.ic_call, Ui.CALL_GREEN);
+            case HomeOrder.ASK: return new HomeTile(key, "PREGUNTAR", R.drawable.art_tile_ask, R.drawable.ic_speaker, ASK_GOLD);
+            case HomeOrder.PHOTOS: return new HomeTile(key, "FOTOS", R.drawable.art_tile_photos, R.drawable.ic_smartphone, Ui.PHOTOS_BLUE);
+            case HomeOrder.CAMERA: return new HomeTile(key, "CÁMARA", R.drawable.art_tile_camera, R.drawable.ic_smartphone, Ui.CAMERA_SLATE);
+            case HomeOrder.LUPA: return new HomeTile(key, "LUPA", R.drawable.art_tile_lupa, R.drawable.ic_search, Ui.CAMERA_SLATE);
+            case HomeOrder.RADIO: return new HomeTile(key, "RADIO", R.drawable.art_tile_radio, R.drawable.ic_speaker, Ui.RADIO_WARM);
+            case HomeOrder.BANK: return new HomeTile(key, "MI BANCO", R.drawable.art_tile_bank, R.drawable.ic_church, Ui.BANK_NAVY);
+            // The phone shows WhatsApp's own installed icon; here a bubble in WhatsApp green.
+            case HomeOrder.WHATSAPP: return new HomeTile(key, "WHATSAPP", 0, R.drawable.ic_message, Ui.WHATSAPP_GREEN);
+            case HomeOrder.SOS: return new HomeTile(key, "URGENCIA", R.drawable.art_tile_sos, R.drawable.ic_call, Ui.DANGER);
+            case HomeOrder.MORE: return new HomeTile(key, "MÁS COSAS", 0, R.drawable.ic_add, Ui.PHOTOS_BLUE);
+            default:
+                String label = HomeV2.buttonLabel(elderId, key);
+                return new HomeTile(key, label.isEmpty() ? "BOTÓN" : label, 0, R.drawable.ic_smartphone, Ui.PHOTOS_BLUE);
+        }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -478,6 +533,7 @@ final class Models {
             e.longitude = lon;
             e.telemetryIsSample = true;
             e.isSample = true;
+            HomeV2.seed(e);
             return e;
         }
 
@@ -485,7 +541,7 @@ final class Models {
             List<Contact> list = new ArrayList<>();
             list.add(contact("manolo", "Hijos", "Hijos", "+34 600 000 001", true, 0));
             list.add(contact("manolo", "Nietos", "Nietos", "+34 600 000 002", false, 1));
-            list.add(contact("manolo", "Casa", "Fijo de casa", "+34 910 000 003", false, 2));
+            list.add(contact("manolo", "Casa", "Fijo de casa", "+34 600 000 003", false, 2));
             return list;
         }
 

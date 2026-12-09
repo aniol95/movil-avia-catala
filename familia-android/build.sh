@@ -16,6 +16,11 @@ JAR="$SDK/platforms/android-36/android.jar"
 KS="keystore/familia.jks"
 PASS_FILE="keystore/familia.pass"
 OUT="familia.apk"
+# DEV_LOCAL=1: development variant that may use plain http ONLY to the local Supabase stack
+# (10.0.2.2 from the emulator, 127.0.0.1 / localhost over adb reverse). The normal build never
+# carries it: the manifest and network config below are generated under build/ for this variant.
+DEV_LOCAL="${DEV_LOCAL:-0}"
+[ "$DEV_LOCAL" = "1" ] && OUT="familia-dev.apk"
 
 [ -f "$JAR" ] || { echo "missing $JAR" >&2; exit 1; }
 [ -x "$BT/aapt2" ] || { echo "missing $BT (build-tools 35.0.0)" >&2; exit 1; }
@@ -54,8 +59,31 @@ fi
 
 rm -rf build && mkdir -p build/gen build/classes build/dex
 "$BT/aapt2" compile --dir res -o build/res.zip
-"$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --java build/gen \
-  --min-sdk-version 26 --target-sdk-version 36 -o build/unsigned.apk build/res.zip
+MANIFEST="AndroidManifest.xml"
+RES_ZIPS=(build/res.zip)
+if [ "$DEV_LOCAL" = "1" ]; then
+  mkdir -p build/dev-res/xml
+  cat > build/dev-res/xml/dev_network_config.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
+XML
+  "$BT/aapt2" compile --dir build/dev-res -o build/dev-res.zip
+  RES_ZIPS+=(build/dev-res.zip)
+  MANIFEST="build/AndroidManifest.dev.xml"
+  sed 's|android:usesCleartextTraffic="false"|android:usesCleartextTraffic="false"\
+        android:networkSecurityConfig="@xml/dev_network_config"|' AndroidManifest.xml > "$MANIFEST"
+  grep -q 'networkSecurityConfig' "$MANIFEST" || { echo "DEV_LOCAL: could not patch the manifest" >&2; exit 1; }
+  echo "DEV_LOCAL=1: http allowed only to 10.0.2.2, 127.0.0.1 and localhost."
+fi
+"$BT/aapt2" link -I "$JAR" --manifest "$MANIFEST" --java build/gen \
+  --min-sdk-version 26 --target-sdk-version 36 -o build/unsigned.apk "${RES_ZIPS[@]}"
 javac -encoding UTF-8 -Xlint:all -Xlint:-options -Xlint:-deprecation --release 11 -classpath "$JAR" \
   -d build/classes $(find src build/gen -name '*.java')
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')

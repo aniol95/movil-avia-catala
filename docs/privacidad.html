@@ -21,7 +21,7 @@
 
 <main id="main" class="wrap narrow prose" tabindex="-1">
   <h1>Aviso de privacidad de la lista de espera</h1>
-  <p class="muted">Versión v2-2026-12 · Diciembre de 2026</p>
+  <p class="muted">Versión v2-2026-12 · Diciembre de 2026 · Actualizada el 10 de diciembre de 2026</p>
 
   <p>Esta página explica, en pocas palabras, qué hacemos con tus datos si te apuntas a la lista de espera del
     móvil AbueloOS ya preparado.</p>
@@ -40,7 +40,8 @@
   </ul>
   <p>No guardamos tu dirección IP en la lista, no usamos cookies y no hay analítica ni publicidad en esta web.</p>
   <p>Para evitar que alguien llene la lista de datos falsos, cada intento de apuntarse guarda la hora y una huella
-    cifrada de tu IP que no permite saber cuál es. Esa huella se borra sola a las 24 horas.</p>
+    de tu IP. La IP no se guarda, pero con acceso a la base de datos se podría llegar a ella, así que esa huella
+    solo sirve para esto y se borra sola al cabo de un día.</p>
   <p>Como en cualquier web, los servidores de GitHub Pages (que sirve estas páginas) y de Supabase (que recibe el
     formulario) anotan durante poco tiempo la IP y el navegador en sus registros técnicos, por seguridad y para que funcionen.</p>
 
@@ -53,6 +54,8 @@
 
   <h2>Por qué podemos</h2>
   <p>Porque nos das tu consentimiento al marcar la casilla del formulario. Puedes retirarlo cuando quieras.</p>
+  <p>La huella de tu IP y los registros técnicos se guardan por nuestro interés legítimo en evitar abusos y en
+    que la web funcione de forma segura. Puedes oponerte escribiéndonos.</p>
 
   <h2>Dónde están y quién los ve</h2>
   <p>Se guardan en una base de datos de <strong>Supabase</strong> con servidores en la Unión Europea.
@@ -66,6 +69,26 @@
   <h2>Cuánto tiempo</h2>
   <p>Hasta que te contactemos con la oferta del móvil y nos digas si lo quieres, y como mucho
     <strong>12 meses</strong> desde que te apuntas. Si antes pides la baja, te borramos enseguida.</p>
+
+  <h2 id="fotos">Fotos que la familia manda a su móvil</h2>
+  <p>Con la app de la familia se pueden mandar al móvil del abuelo tres tipos de fotos: las caras de sus contactos,
+    las fotos de las cajas de sus medicinas y las fotos del álbum FOTOS, cada una con el nombre de quien la mandó.</p>
+  <p>Antes de enviarla, la app vuelve a crear cada foto a partir de la imagen, así que no lleva la ubicación ni los
+    datos de la cámara.</p>
+  <p>Se guardan en <strong>Supabase</strong>, con servidores en la Unión Europea, en una carpeta que no es pública:
+    solo se abre con la clave de la app de la familia. Quien tiene esa clave también puede crear un enlace que abre
+    una foto sin la clave; ese enlace deja de funcionar cuando se borra la foto.</p>
+  <p>Eso es en la nube del proyecto AbueloOS, la del móvil ya preparado. Si conectáis vuestra propia nube de
+    Supabase, las fotos se guardan en ese proyecto, en la región que elegisteis al crearlo, y el proyecto AbueloOS
+    no las recibe.</p>
+  <p>Para quitar una foto, pulsa «Quitar» en la app de la familia: se borra de la nube, en pocos minutos deja
+    de verse en su móvil y poco después se borra también de él. Todas las fotos de un abuelo se pueden
+    borrar de la nube a la vez desde el panel de Supabase.</p>
+  <p>En su móvil, las fotos se borran cuando la familia las quita o cuando se desinstala la app. El abuelo no puede
+    borrar las fotos que le manda la familia.</p>
+
+  <h2 id="avisos">Llamadas y mensajes en la app de la familia</h2>
+  <p>Avisos que ya pasaron. Si conectáis el móvil a vuestra nube, durante 7 días se guarda quién llamó o escribió y a qué hora, para que la familia lo vea en su app. No se guarda el texto de los mensajes. Si quien llamó o escribió no está en la agenda, solo pone «número desconocido».</p>
 
   <h2>Tus derechos</h2>
   <p>Puedes pedir ver, corregir o borrar tus datos, limitar su uso, oponerte o llevártelos, escribiendo al correo

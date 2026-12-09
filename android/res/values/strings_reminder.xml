@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tu medicina (ReminderActivity), es-ES. Every name starts with reminder_ (D19). -->
+<resources>
+    <!-- Title bar -->
+    <string name="reminder_title">MEDICINA</string>
+    <string name="reminder_title_fasting">AYUNAS</string>
+
+    <!-- Daily dose -->
+    <string name="reminder_yes">SÍ</string>
+    <string name="reminder_yes_sub">ya me la he tomado</string>
+    <string name="reminder_later">AVÍSAME LUEGO</string>
+    <string name="reminder_later_sub">dentro de 15 minutos</string>
+    <!-- Line under the name: the time of the dose in words, without the part of the day («A las nueve
+         menos cuarto»), so it fits one line at 360 dp. -->
+    <string name="reminder_at_time">A %1$s</string>
+
+    <!-- Fasting variant (D18) -->
+    <string name="reminder_fasting_name">HOY, ANÁLISIS EN AYUNAS</string>
+    <string name="reminder_fasting_howto">Agua sí. Comida no.</string>
+    <string name="reminder_fasting_ok">ENTENDIDO</string>
+    <string name="reminder_fasting_ok_sub">no como nada</string>
+
+    <!-- Sheets after a key -->
+    <string name="reminder_done_title">¡MUY BIEN, %1$s!</string>
+    <string name="reminder_done_sentence">Ya está apuntado.</string>
+    <string name="reminder_later_title">TE AVISO A %1$s</string>
+
+    <!-- The family menu's sample screen (not saved, armed or sent) -->
+    <string name="reminder_demo_name">Pastilla de la tensión</string>
+    <string name="reminder_demo_howto">Una con el desayuno</string>
+
+    <!-- TalkBack -->
+    <string name="reminder_photo_described">Foto de la caja</string>
+
+    <!-- Voice -->
+    <string name="reminder_spoken_dose">%1$s, %2$s Es la hora de %3$s.</string>
+    <string name="reminder_spoken_done">¡Muy bien! Apuntado.</string>
+    <string name="reminder_spoken_later">Vale, te aviso dentro de quince minutos.</string>
+    <!-- The medicine as said in the voice line: «la pastilla de la tensión», «tu medicina: sintrom». -->
+    <string name="reminder_dose_default">tu medicina</string>
+    <string name="reminder_dose_feminine">la %1$s</string>
+    <string name="reminder_dose_named">tu medicina: %1$s</string>
+    <!-- A name that already starts with one of these words is said as it is. -->
+    <string-array name="reminder_dose_articles">
+        <item>la</item>
+        <item>el</item>
+        <item>las</item>
+        <item>los</item>
+        <item>tu</item>
+        <item>tus</item>
+        <item>mi</item>
+        <item>mis</item>
+    </string-array>
+    <!-- A name that starts with one of these words takes «la». -->
+    <string-array name="reminder_dose_feminine_words">
+        <item>pastilla</item>
+        <item>medicina</item>
+        <item>pomada</item>
+        <item>crema</item>
+        <item>inyección</item>
+        <item>cápsula</item>
+        <item>insulina</item>
+        <item>vacuna</item>
+    </string-array>
+    <string name="reminder_spoken_fasting">%1$s, hoy tienes análisis en ayunas. Agua sí. Comida no.</string>
+</resources>

@@ -695,7 +695,12 @@ final class Ui {
      * The confirm action does not dismiss by itself; call dismiss() when done.
      */
     static final class Sheet {
+        /** Sheets in the order they were last shown (oldest first), for MainActivity's toasts. Main thread. */
+        private static final List<java.lang.ref.WeakReference<Sheet>> SHOWN = new java.util.ArrayList<>();
+
         final Dialog dialog;
+        private final Activity owner;
+        private final View scroll;
         private final LinearLayout body;
         private final TextView confirm;
         private final TextView titleView;
@@ -704,6 +709,7 @@ final class Ui {
 
         /** confirmLabel null = no confirm action (only "Cancelar", e.g. read-only sheets). */
         Sheet(Activity a, String title, String confirmLabel) {
+            owner = a;
             dialog = new Dialog(a, R.style.SheetTheme);
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             LinearLayout root = vertical(a);
@@ -737,6 +743,7 @@ final class Ui {
 
             body = page(a);
             ScrollView sv = scroll(a, body);
+            scroll = sv;
             root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
             dialog.setContentView(root);
@@ -774,7 +781,21 @@ final class Ui {
         }
 
         void show() {
+            SHOWN.removeIf(r -> r.get() == null || r.get() == this);
+            SHOWN.add(new java.lang.ref.WeakReference<>(this));
             dialog.show();
+        }
+
+        /**
+         * The scrolling area under the top bar of the sheet of this activity shown last and still
+         * open, or null when none is open. Main thread.
+         */
+        static View topContent(Activity a) {
+            for (int i = SHOWN.size() - 1; i >= 0; i--) {
+                Sheet s = SHOWN.get(i).get();
+                if (s != null && s.owner == a && s.dialog.isShowing()) return s.scroll;
+            }
+            return null;
         }
 
         void dismiss() {

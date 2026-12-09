@@ -14,12 +14,13 @@ HEADER_ASPECT = 360 / 124
 FACES_X = 0.42
 HEADER_CENTER_Y = 0.40
 ICON_PX = 192
-TILE_PX = 360
+TILE_PX = 512
 ICON_BG = (15, 23, 42)
 JPEG_QUALITY = 88
 
 ASSET_NAMES = [
     "tile_phone",
+    "tile_ask",
     "tile_photos",
     "tile_camera",
     "tile_radio",
@@ -28,6 +29,15 @@ ASSET_NAMES = [
     "avatar_hijos",
     "avatar_nietos",
     "avatar_casa",
+    # No name may be a prefix of another: the glob below takes the last "<name>*" match.
+    "tile_lupa",
+    "tile_more",
+    "tile_web_tv",
+    "tile_web_news",
+    "tile_web_music",
+    "tile_web_chapel",
+    "reminder_pills",
+    "reminder_ayunas",
 ]
 
 
@@ -188,7 +198,7 @@ def main():
         icon = Image.new("RGBA", (ICON_PX, ICON_PX), (0, 0, 0, 0))
         d = ImageDraw.Draw(icon)
         d.rounded_rectangle((0, 0, ICON_PX - 1, ICON_PX - 1), radius=ICON_PX // 4, fill=ICON_BG)
-        d.text((ICON_PX / 2, ICON_PX / 2), "B", font=bold_font(int(ICON_PX * 0.62)), fill="white", anchor="mm")
+        d.text((ICON_PX / 2, ICON_PX / 2), "A", font=bold_font(int(ICON_PX * 0.62)), fill="white", anchor="mm")
         icon.save(mipmap / "ic_launcher.png")
 
     print("assets:", sorted(str(p.relative_to(out)) for p in out.rglob("*.*")))

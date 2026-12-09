@@ -58,6 +58,8 @@ public final class AbueloCoreService extends Service {
     };
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    /** Battery voice and the charger photo frame (registered here, not in the manifest). */
+    private final PowerWatcher power = new PowerWatcher();
     private long lastCloudSyncAt = 0L;
     /** Newest fix this service asked for itself; last-known locations stay null on a phone
      *  where no other app requests positions, so without this the family never sees one. */
@@ -99,6 +101,9 @@ public final class AbueloCoreService extends Service {
             enforceSafeState("tick");
             ensureLocationUpdates();
             checkGeofencesAndSync();
+            // Keeps the family gate's lock current while nobody looks at the gate: an expired
+            // lock is cleared, so a reboot days later cannot bring it back (FamilyRules.currentLock).
+            AbueloStore.familyPinLock(AbueloCoreService.this);
             handler.postDelayed(this, TICK_MS);
         }
     };
@@ -157,12 +162,14 @@ public final class AbueloCoreService extends Service {
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(instantGuards, f, Context.RECEIVER_EXPORTED);
+        power.register(this);
         try {
             getContentResolver().registerContentObserver(
                     Settings.System.CONTENT_URI, true, settingsVolumeGuard);
         } catch (RuntimeException ignored) {}
 
         handler.post(periodicTick); // its first run starts location updates (see ensureLocationUpdates)
+        RemoteOrders.startPolling(this);
     }
 
     private static final long FIX_INTERVAL_MS = 10 * 60_000L;
@@ -226,6 +233,7 @@ public final class AbueloCoreService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(periodicTick);
+        RemoteOrders.stopPolling();
         try {
             LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
             if (lm != null) lm.removeUpdates(fixListener);
@@ -233,6 +241,7 @@ public final class AbueloCoreService extends Service {
         try {
             unregisterReceiver(instantGuards);
         } catch (RuntimeException ignored) {}
+        power.unregister(this);
         try {
             getContentResolver().unregisterContentObserver(settingsVolumeGuard);
         } catch (RuntimeException ignored) {}
@@ -248,13 +257,13 @@ public final class AbueloCoreService extends Service {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null) {
             NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "Protección Familiar Abuelo", NotificationManager.IMPORTANCE_MIN);
+                    CHANNEL_ID, getString(R.string.core_channel), NotificationManager.IMPORTANCE_MIN);
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
         Notification notif = new Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle("Abuelo activo")
-                .setContentText("Sonido, brillo y conexión familiar protegidos")
+                .setContentTitle(getString(R.string.core_active))
+                .setContentText(getString(R.string.core_active_text))
                 .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
                 .setOngoing(true)
                 .build();

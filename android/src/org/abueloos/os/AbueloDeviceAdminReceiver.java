@@ -7,9 +7,13 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.UserManager;
 import android.util.Log;
+
+import java.util.List;
 
 /**
  * Official Android Enterprise Device Owner receiver.
@@ -28,6 +32,7 @@ public final class AbueloDeviceAdminReceiver extends DeviceAdminReceiver {
             Manifest.permission.READ_CALL_LOG,
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.WRITE_CONTACTS,
+            Manifest.permission.RECORD_AUDIO,
             Manifest.permission.CAMERA,
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -48,6 +53,28 @@ public final class AbueloDeviceAdminReceiver extends DeviceAdminReceiver {
             UserManager.DISALLOW_ADD_USER,
             UserManager.DISALLOW_CONFIG_LOCALE,
             UserManager.DISALLOW_AIRPLANE_MODE
+    };
+
+    /**
+     * Carrier SIM Toolkit popups and commercial OEM adware (Taboola, Glance, Aura, Meta) hidden while
+     * Device Owner, and shown again by releaseDeviceOwner (showHiddenApps). NEVER the Play Store
+     * (com.android.vending) or the OEM dialer (112 emergency calls).
+     */
+    private static final String[] HIDDEN_APPS = {
+            "com.android.stk",
+            "com.taboola.mip",
+            "com.glance.lockscreenM",
+            "com.aura.oobe.motorola",
+            "com.orange.aura.oobe",
+            "com.aura.oobe.vodafone",
+            "com.motorola.brapps",
+            "com.facebook.katana",
+            "com.facebook.appmanager",
+            "com.facebook.system",
+            "com.facebook.services",
+            "com.instagram.android",
+            "com.google.android.videos",
+            "com.google.android.apps.youtube.music"
     };
 
     /**
@@ -154,25 +181,8 @@ public final class AbueloDeviceAdminReceiver extends DeviceAdminReceiver {
                 dpm.setLocationEnabled(admin, true);
             }
 
-            // 6. Hide carrier SIM Toolkit popups & commercial OEM adware (Taboola, Glance, Aura, Meta),
-            //    NEVER hiding Play Store (com.android.vending) or OEM Dialer (112 emergency calls).
-            String[] bloatware = {
-                    "com.android.stk",
-                    "com.taboola.mip",
-                    "com.glance.lockscreenM",
-                    "com.aura.oobe.motorola",
-                    "com.orange.aura.oobe",
-                    "com.aura.oobe.vodafone",
-                    "com.motorola.brapps",
-                    "com.facebook.katana",
-                    "com.facebook.appmanager",
-                    "com.facebook.system",
-                    "com.facebook.services",
-                    "com.instagram.android",
-                    "com.google.android.videos",
-                    "com.google.android.apps.youtube.music"
-            };
-            for (String junk : bloatware) {
+            // 6. Hide carrier SIM Toolkit popups & commercial OEM adware (HIDDEN_APPS).
+            for (String junk : HIDDEN_APPS) {
                 try {
                     dpm.setApplicationHidden(admin, junk, true);
                 } catch (RuntimeException ignored) {}
@@ -238,7 +248,9 @@ public final class AbueloDeviceAdminReceiver extends DeviceAdminReceiver {
                 dpm.clearUserRestriction(admin, UserManager.DISALLOW_INSTALL_APPS);
                 dpm.clearUserRestriction(admin, UserManager.DISALLOW_UNINSTALL_APPS);
             } else {
-                dpm.setLockTaskPackages(admin, LOCK_TASK_PACKAGES);
+                String[] kiosk = LOCK_TASK_PACKAGES;
+                kiosk = RemoteApps.kioskPackages(c, kiosk);
+                dpm.setLockTaskPackages(admin, kiosk);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     // Keep ONLY Home ('O') and Power menu; omit OVERVIEW ('|||'), NOTIFICATIONS & KEYGUARD!
                     dpm.setLockTaskFeatures(admin,
@@ -260,6 +272,27 @@ public final class AbueloDeviceAdminReceiver extends DeviceAdminReceiver {
         enforceKioskShield(c);
     }
 
+    /**
+     * Apps hidden by this owner (HIDDEN_APPS at setup, and any hidden later from the family app) stay
+     * hidden after the owner is cleared (no other app can show them again), so show them all first.
+     */
+    private static void showHiddenApps(Context c, DevicePolicyManager dpm, ComponentName admin) {
+        List<PackageInfo> all;
+        try {
+            all = c.getPackageManager().getInstalledPackages(PackageManager.MATCH_UNINSTALLED_PACKAGES);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not list packages to show hidden apps", e);
+            return;
+        }
+        for (PackageInfo p : all) {
+            try {
+                if (dpm.isApplicationHidden(admin, p.packageName)) {
+                    dpm.setApplicationHidden(admin, p.packageName, false);
+                }
+            } catch (RuntimeException ignored) {}
+        }
+    }
+
     /** Emergency clean exit from Device Owner without wiping the grandparent's phone. */
     @SuppressWarnings("deprecation")
     public static boolean releaseDeviceOwner(Context c) {
@@ -277,8 +310,8 @@ public final class AbueloDeviceAdminReceiver extends DeviceAdminReceiver {
                 dpm.setStatusBarDisabled(admin, false);
                 dpm.setLockTaskPackages(admin, new String[0]);
                 dpm.setKeyguardDisabled(admin, false);
-                dpm.setApplicationHidden(admin, "com.android.stk", false);
             } catch (RuntimeException ignored) {}
+            showHiddenApps(c, dpm, admin);
             dpm.clearDeviceOwnerApp(c.getPackageName());
             return true;
         } catch (RuntimeException e) {

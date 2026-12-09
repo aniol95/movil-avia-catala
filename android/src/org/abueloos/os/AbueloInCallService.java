@@ -36,13 +36,26 @@ public final class AbueloInCallService extends InCallService {
     private PowerManager.WakeLock proximityLock;
     private boolean currentCallWasIncoming = false;
     private boolean currentCallWasAnswered = false;
+    /** The last call that ended, kept for its end card while the call screen comes back. */
+    private static volatile Call lastEndedCall;
+    private static volatile long lastEndedAtUptime;
+    /** The caller's name is said between rings: first after this delay, then every REPEAT. */
+    private static final long ANNOUNCE_FIRST_MS = 1500L;
+    private static final long ANNOUNCE_REPEAT_MS = 7000L;
+    private static final int ANNOUNCE_TIMES = 3;
+    /** Time between «Conectando en manos libres» and the automatic answer. */
+    private static final long AUTO_ANSWER_DELAY_MS = 4000L;
+    /** The ringing call whose name was said; its sentence is cut when she answers or it stops ringing. */
+    private Call announcing;
 
     private final Call.Callback callCallback = new Call.Callback() {
         @Override
         public void onStateChanged(Call call, int state) {
             if (state != Call.STATE_RINGING) {
                 stopLoudRinging();
+                stopAnnouncing(call);
             }
+            if (state == Call.STATE_SELECT_PHONE_ACCOUNT) TelecomHelper.chooseAccountIfAsked(AbueloInCallService.this, call);
             if (state == Call.STATE_ACTIVE) {
                 currentCallWasAnswered = true;
                 NoticeCenter.clearMissedCallsForNumber(AbueloInCallService.this, callerNumber(call));
@@ -73,9 +86,94 @@ public final class AbueloInCallService extends InCallService {
     }
 
     private static void notifyUi() {
+        notifyUi(true);
+    }
+
+    /** relaunch: false for audio-route changes, which must not pull her back to the call screen. */
+    private static void notifyUi(boolean relaunch) {
         for (Runnable r : listeners) {
             r.run();
         }
+        AbueloInCallService s = instance;
+        if (s != null) s.afterCallChange(relaunch);
+    }
+
+    /** The last call that ended, or null; the call screen shows its end card. */
+    static Call lastEndedCall() {
+        return lastEndedCall;
+    }
+
+    static long lastEndedAtUptime() {
+        return lastEndedAtUptime;
+    }
+
+    /**
+     * Every call change: title bars and the home slot re-read the status, and the call screen
+     * comes back if she left it (HOME, another screen), so no state change happens unseen.
+     */
+    private void afterCallChange(boolean relaunch) {
+        StatusCenter.notifyChanged(this);
+        if (!relaunch || InCallActivity.isOnScreen()) return;
+        if (activeCall == null && (lastEndedCall == null || InCallActivity.endCardShown(lastEndedCall))) return;
+        try {
+            startActivity(new Intent(this, InCallActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "call screen could not be brought back", e);
+        }
+    }
+
+    /**
+     * «Te llama Paco.» between rings, a few times, only while this call is still ringing.
+     * Silent in quiet mode (church, doctor, 1 h silence), checked each time because quiet can start mid-ring.
+     */
+    private void announceCaller(Call call, String spoken, int round) {
+        handler.postDelayed(() -> {
+            if (activeCall != call || call.getState() != Call.STATE_RINGING) return;
+            if (!AbueloStore.isTemporaryQuietActive(this)) {
+                announcing = call;
+                VoiceSpeaker.speak(this, spoken);
+            }
+            if (round + 1 < ANNOUNCE_TIMES) announceCaller(call, spoken, round + 1);
+        }, call, round == 0 ? ANNOUNCE_FIRST_MS : ANNOUNCE_REPEAT_MS);
+    }
+
+    /** She answered or hung up, or the call stopped ringing: no more names, and the one being said is cut. */
+    private void stopAnnouncing(Call call) {
+        if (call == null) return;
+        handler.removeCallbacksAndMessages(call);
+        if (announcing == call) {
+            announcing = null;
+            VoiceSpeaker.stop();
+        }
+    }
+
+    /** True while another call is live (call waiting): nothing is said over the call she is in. */
+    private boolean hasOtherLiveCall(Call call) {
+        for (Call c : getCalls()) {
+            if (c != call && c.getState() != Call.STATE_DISCONNECTED) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The other side hung up the call she was in while her first call was on hold. Telecom resumes a
+     * held call only after a hang-up from her side, and the call screen has no resume key, so resume it.
+     */
+    private void resumeHeldCallIfAlone(int endedCause) {
+        if (endedCause == DisconnectCause.LOCAL || endedCause == DisconnectCause.CANCELED) return;
+        Call held = null;
+        for (Call c : getCalls()) {
+            int s = c.getState();
+            if (s == Call.STATE_HOLDING) {
+                if (held == null) held = c;
+            } else if (s != Call.STATE_DISCONNECTED && s != Call.STATE_DISCONNECTING) {
+                return;
+            }
+        }
+        if (held == null) return;
+        activeCall = held;
+        held.unhold();
     }
 
     @Override
@@ -97,6 +195,10 @@ public final class AbueloInCallService extends InCallService {
         super.onCallAdded(call);
         activeCall = call;
         call.registerCallback(callCallback);
+        TelecomHelper.noteCallAdded(call);
+        TelecomHelper.chooseAccountIfAsked(this, call);
+        // Calling out with the phone at her ear: the screen goes dark against her cheek from the start.
+        if (!TelecomHelper.isIncoming(call)) updateProximityLock(isSpeakerOn());
 
         String number = callerNumber(call);
         AbueloStore.ContactItem contact = AbueloStore.findContactByNumber(this, number);
@@ -105,22 +207,31 @@ public final class AbueloInCallService extends InCallService {
             currentCallWasIncoming = true;
             currentCallWasAnswered = false;
             startLoudRinging();
-            // Optional Maximiliana-style auto-answer with dignified 4-second spoken notice
-            if (contact != null && contact.autoAnswer) {
+            // Optional Maximiliana-style auto-answer, always after a 4-second spoken notice.
+            // Quiet mode (church, doctor, 1 h silence) never auto-answers: the speaker and the
+            // microphone are not opened without the notice, so the call only vibrates and she
+            // answers with the green button. Checked again at answer time: quiet can start meanwhile.
+            if (contact != null && contact.autoAnswer && !AbueloStore.isTemporaryQuietActive(this)) {
+                announcing = call; // cut if the caller hangs up during the notice
                 VoiceSpeaker.speak(this, "Llamada de " + contact.name + ". Conectando en manos libres.");
                 handler.postDelayed(() -> {
-                    if (activeCall == call && call.getState() == Call.STATE_RINGING) {
+                    if (activeCall == call && call.getState() == Call.STATE_RINGING
+                            && !AbueloStore.isTemporaryQuietActive(this)) {
                         answerCurrentCall();
                         setSpeakerphone(true);
                     }
-                }, 4000L);
+                }, call, AUTO_ANSWER_DELAY_MS);
+            } else if (!hasOtherLiveCall(call)) {
+                announceCaller(call, contact != null
+                        ? getString(R.string.call_announce_named, contact.name)
+                        : getString(R.string.call_announce_unknown), 0);
             }
         }
 
         Intent ui = new Intent(this, InCallActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(ui);
-        notifyUi();
+        notifyUi(false); // the call screen was just started above
     }
 
     @Override
@@ -144,22 +255,27 @@ public final class AbueloInCallService extends InCallService {
         if (activeCall == call) {
             activeCall = getCalls().isEmpty() ? null : getCalls().get(0);
         }
+        lastEndedCall = call;
+        lastEndedAtUptime = android.os.SystemClock.uptimeMillis();
+        handler.postDelayed(() -> {
+            if (lastEndedCall == call) lastEndedCall = null; // its end card is over; do not keep the call alive
+        }, Ui.CALL_NO_ANSWER_MS);
+        resumeHeldCallIfAlone(causeCode);
         notifyUi();
 
         // Contextual Post-Call Hook: 1.5s after hanging up a normal call (never after 112),
         // gently remind pending medication while the grandparent already holds the phone!
         if (activeCall == null && !"112".equals(number) && !"061".equals(number) && !"091".equals(number)) {
             handler.postDelayed(() -> {
-                AbueloStore.ReminderItem due = ReminderScheduler.findContextualDueReminder(getApplicationContext());
-                if (due != null) {
-                    Intent rem = new Intent(getApplicationContext(), ReminderActivity.class)
-                            .putExtra(SystemEventReceiver.EXTRA_REMINDER_ID, due.id)
-                            .putExtra(ReminderActivity.EXTRA_POST_CALL, true)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                    startActivity(rem);
-                }
+                ReminderScheduler.afterCall(getApplicationContext()); // waits for the end card
             }, 1500L);
         }
+    }
+
+    @Override
+    public void onCallAudioStateChanged(CallAudioState audioState) {
+        super.onCallAudioStateChanged(audioState);
+        notifyUi(false); // the ALTAVOZ key follows the real route, which changes a moment after the tap
     }
 
     @Override
@@ -172,6 +288,7 @@ public final class AbueloInCallService extends InCallService {
         Call c = activeCall;
         if (c != null) {
             stopLoudRinging();
+            stopAnnouncing(c);
             c.answer(0);
         }
     }
@@ -180,6 +297,7 @@ public final class AbueloInCallService extends InCallService {
         Call c = activeCall;
         stopLoudRinging();
         if (c != null) {
+            stopAnnouncing(c);
             c.disconnect();
         }
     }
@@ -188,7 +306,7 @@ public final class AbueloInCallService extends InCallService {
     public void setSpeakerphone(boolean speaker) {
         setAudioRoute(speaker ? CallAudioState.ROUTE_SPEAKER : CallAudioState.ROUTE_EARPIECE);
         updateProximityLock(speaker);
-        notifyUi();
+        notifyUi(false);
     }
 
     public boolean isSpeakerOn() {

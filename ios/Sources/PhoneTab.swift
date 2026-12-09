@@ -17,21 +17,8 @@ struct PhoneTab: View {
                     .multilineTextAlignment(.center)
             }
 
-            Section {
-                Toggle(isOn: store.binding(\.showRadioTile, column: "show_radio_tile")) {
-                    Label("Radio", systemImage: "radio.fill")
-                }
-                Toggle(isOn: store.binding(\.showBankTile, column: "show_bank_tile")) {
-                    Label("Mi banco", systemImage: "building.columns.fill")
-                }
-                Toggle(isOn: store.binding(\.showWhatsappTile, column: "show_whatsapp_tile")) {
-                    Label("WhatsApp", systemImage: "message.fill")
-                }
-            } header: {
-                Text("Botones de su pantalla")
-            } footer: {
-                Text("Llamar, Fotos y Cámara están siempre. WhatsApp viene puesto en su móvil y sale encendido. Si quedan botones impares, aparece AYUDA, que llama al primer contacto.")
-            }
+            HomeButtonsSections()
+            RemoteSection()
 
             Section {
                 LabeledContent("Su número") {
@@ -135,36 +122,10 @@ struct PhonePreview: View {
     let elder: ElderProfile
     let speedDial: [ElderContact]
 
-    private struct TileModel: Identifiable {
-        let id: String
-        let label: String
-        let symbol: String
-        /// Same illustration the phone uses (abueloos nb_tile_*).
-        let art: String
-        let color: Color
-    }
-
-    /// Same order and rules as abueloos Tile.homeTiles().
-    private var tiles: [TileModel] {
-        var list = [
-            TileModel(id: "phone", label: "LLAMAR", symbol: "phone.fill", art: "nb_tile_phone", color: Brand.callGreen),
-            TileModel(id: "photos", label: "FOTOS", symbol: "photo.fill", art: "nb_tile_photos", color: Brand.photosBlue),
-            TileModel(id: "camera", label: "CÁMARA", symbol: "camera.fill", art: "nb_tile_camera", color: Brand.cameraSlate)
-        ]
-        if elder.showRadioTile {
-            list.append(TileModel(id: "radio", label: "RADIO", symbol: "radio.fill", art: "nb_tile_radio", color: Brand.radioWarm))
-        }
-        if elder.showBankTile {
-            list.append(TileModel(id: "bank", label: "MI BANCO", symbol: "building.columns.fill", art: "nb_tile_bank", color: Brand.bankNavy))
-        }
-        if elder.showWhatsappTile {
-            // The phone shows WhatsApp's own installed icon; here a bubble in WhatsApp green.
-            list.append(TileModel(id: "whatsapp", label: "WHATSAPP", symbol: "message.fill", art: "", color: Brand.whatsappGreen))
-        }
-        if list.count % 2 != 0 {
-            list.append(TileModel(id: "sos", label: "AYUDA", symbol: "cross.case.fill", art: "nb_tile_sos", color: Brand.danger))
-        }
-        return list
+    /// Page 1 of her home as the new phone draws it: the family's order, 6 cells, MÁS COSAS last
+    /// when there are more buttons (spec §6.1).
+    private var tiles: [HomeTileLook] {
+        HomeOrder.firstPage(store.homeOrder(elder)).map { HomeTileLook.of($0, store: store, elderId: elder.id) }
     }
 
     var body: some View {
@@ -202,7 +163,7 @@ struct PhonePreview: View {
                             } else {
                                 Circle().fill(Color.secondary.opacity(0.2)).frame(width: 26, height: 26)
                             }
-                            Text(c.map { "\(i + 1) · \($0.name)" } ?? "\(i + 1) · —")
+                            Text(c.map { "\(i + 1) · \(FamilyLabels.forDisplay($0.name))" } ?? "\(i + 1) · —")
                                 .font(.system(size: 9, weight: .bold, design: .rounded))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)

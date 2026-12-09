@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- View tags used by the UI kit. State lives on the views themselves, so nothing static keeps a screen alive. -->
+<resources>
+    <item name="kit_press" type="id" />
+    <item name="kit_back" type="id" />
+    <item name="kit_back_callback" type="id" />
+    <item name="kit_sheet" type="id" />
+    <item name="kit_usable_size" type="id" />
+    <item name="kit_fit_watched" type="id" />
+    <item name="kit_fit_hooked" type="id" />
+    <item name="kit_state" type="id" />
+    <item name="kit_state_base" type="id" />
+    <item name="kit_a11y_saved" type="id" />
+</resources>

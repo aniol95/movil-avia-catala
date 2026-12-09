@@ -1,12 +1,14 @@
 # Lista de espera de AbueloOS
 
 Algunas familias no quieren preparar el teléfono ellas mismas. Pueden apuntarse a una
-lista de espera para comprar un teléfono ya preparado. **Nadie paga nada** hasta que el
-teléfono esté listo; entonces se les contacta (correo, llamada o WhatsApp, como prefieran)
+lista de espera para comprar un teléfono ya preparado («móvil listo») o para **AbueloOS Plus**
+(la cuota mensual), o para los dos. **Nadie paga nada** hasta que lo que han marcado
+esté listo; entonces se les contacta (correo, llamada o WhatsApp, como prefieran)
 para darles la información y ver si de verdad lo quieren. Cada persona deja su correo, su teléfono o los dos.
 
 La web (`docs/index.html`, en https://htsecurity.github.io/movil-abuelos/) guarda cada persona
-apuntada en una base de datos de Supabase. La página `docs/admin/` te deja verlas, con estadísticas, correos y teléfonos.
+apuntada en una base de datos de Supabase. Ese formulario solo apunta al móvil listo (aviso `v2-2026-12`);
+para apuntar también a Plus hace falta un formulario que mande qué le interesa a cada persona y el aviso `v3-2026-12`. La página `docs/admin/` te deja verlas, con estadísticas, correos y teléfonos.
 
 Todo esto se configura una sola vez y es gratis.
 
@@ -24,7 +26,19 @@ Todo esto se configura una sola vez y es gratis.
 
 1. En el proyecto, abre **SQL Editor** > **New query**.
 2. Pega el contenido entero de [`waitlist.sql`](waitlist.sql) y pulsa **Run**.
-   Se puede repetir sin miedo: no borra nada.
+   Se puede repetir sin miedo: no borra a nadie al ejecutarlo.
+3. El script deja dos tareas de limpieza: cada hora borra los intentos de más de 24 horas y cada noche
+   borra las altas de más de 12 meses (lo que promete el aviso de privacidad). Comprueba en
+   **Integrations** > **Cron** que salen `abueloos-lista-intentos-24h` y `abueloos-lista-altas-12-meses`.
+   Si no salen (al ejecutar el script habrá salido un aviso que explica por qué), borra a mano cada semana:
+
+   ```sql
+   delete from public.waitlist_attempts where at < now() - interval '24 hours';
+   delete from public.waitlist where created_at < now() - interval '12 months';
+   ```
+
+   En el plan gratuito, Supabase puede pausar un proyecto que pasa días sin uso, y mientras está
+   pausado no se borra nada: entra de vez en cuando.
 
 ## 3. Hazte administrador
 
@@ -86,23 +100,47 @@ Mientras `config.js` esté vacío, la web dice «La lista de espera abre muy pro
 ## Cómo funciona por dentro
 
 - Una fila por correo y por teléfono. Si alguien se apunta dos veces, se queda lo primero que envió
-  (así nadie puede cambiar los datos de otra persona). La web responde igual en los dos casos:
-  nunca dice quién está apuntado.
+  (así nadie puede cambiar los datos de otra persona). Si vuelve a apuntarse marcando algo que no tenía
+  (por ejemplo, Plus además del móvil listo), su fila sigue igual y la petición se guarda aparte, con su fecha
+  y la versión del aviso. En `/admin/` sale como «Pidió después». Cualquiera que sepa su correo o su
+  teléfono podría pedirlo por ella, así que confírmalo cuando le escribas; si dice que no lo pidió, pulsa
+  «Quitar» y su alta sigue igual. Solo se guarda con el aviso `v3-2026-12`, que es el que lo explica.
+  Si el correo y el teléfono que escribe son de dos filas distintas, la petición sale en las dos.
+  La web responde igual en todos los casos: nunca dice quién está apuntado.
 - Freno contra abusos: cada persona puede intentarlo 10 veces cada 10 minutos, y entre todos 600.
   Se cuentan intentos, no altas, así que la respuesta nunca revela si alguien ya estaba apuntado.
-  Para distinguir a una persona de otra se guarda una huella cifrada de su IP (nunca la IP), que se
-  borra a las 24 horas. Si alguien lo supera, la web le pide probar más tarde.
+  Para distinguir a una persona de otra se guarda una huella de su IP hecha con una sal secreta (nunca la IP).
+  Quien tenga acceso a la base de datos podría llegar a la IP probándolas todas, así que es un dato
+  seudonimizado: se borra al cabo de un día. Si alguien supera el límite, la web le pide probar más tarde.
 - Un campo oculto detecta robots: sus envíos no se guardan.
 - Los teléfonos se guardan en formato internacional: `600 111 222` queda como `+34600111222`.
   Los números de otros países hay que escribirlos con su prefijo (`+351…`).
+- Cada alta guarda qué le interesa: `plus`, `movil_listo` o los dos. Si la web no lo manda
+  (la versión anterior del formulario), cuenta como `movil_listo`. Para marcar Plus hace falta
+  haber aceptado el aviso `v3-2026-12`, el primero que habla de Plus. En `/admin/` sale en la columna
+  «Le interesa», en el gráfico «¿Qué les interesa?» y en el CSV.
 - Se guarda cuándo aceptó cada persona el aviso de privacidad y qué versión del texto
-  vio (`v2-2026-12`; la `v1` era la versión con solo correo).
+  vio (`v3-2026-12` con la elección de Plus o móvil listo; `v2-2026-12`, solo el móvil listo;
+  la `v1` era la versión con solo correo).
 - Para borrar a alguien que lo pida, usa el botón de borrar en `/admin/`.
+- Si alguien te pide por correo que le apuntes (la web lo ofrece mientras la lista está cerrada o si no ve
+  el formulario), apúntale en el **SQL Editor** con lo que te haya dicho y borra después ese correo del buzón,
+  como promete el aviso de privacidad:
+
+  ```sql
+  select public.join_waitlist(p_email => 'su-correo@ejemplo.com', p_interests => array['plus'],
+                              p_consent => true, p_consent_version => 'v3-2026-12', p_source => 'correo');
+  ```
+- El CSV y las listas de correos o teléfonos que copies salen de la base de datos: la limpieza automática
+  no los borra. Bórralos tú cuando hayas escrito a todos y, como mucho, a los 12 meses.
 - Nadie confirma su correo ni su teléfono al apuntarse: el primer mensaje que les envíes debe
-  preguntarles si siguen queriendo el móvil, y borra a quien no conteste o diga que no.
+  preguntarles si siguen queriendo lo que marcaron (Plus, el móvil listo o los dos), y borra a quien no
+  conteste o diga que no.
 - Para escribir a varios a la vez: por correo, en «CCO» (copia oculta); por WhatsApp, uno a uno o con
   una lista de difusión, **nunca en un grupo**, porque en un grupo todos ven el número de los demás.
-- Si ya habías ejecutado la primera versión del script (solo correo), vuelve a ejecutarlo entero:
-  añade el teléfono sin borrar a nadie.
-- Borra la lista cuando hayas escrito a todos con la oferta y, como mucho, 12 meses después de cada alta
-  (es lo que promete el aviso de privacidad).
+- Si ya habías ejecutado una versión anterior del script, vuelve a ejecutarlo entero: añade el
+  teléfono, la columna de intereses y la tabla de lo que se pide después sin borrar a nadie (quien ya
+  estaba queda como «Móvil listo»).
+  También cambia la función `join_waitlist`, así que hazlo **antes** de publicar la web nueva.
+- Borra la lista cuando hayas escrito a todos con la oferta. Aunque no lo hagas, la tarea de Cron borra
+  cada alta a los 12 meses de la primera vez que se apuntó (es lo que promete el aviso de privacidad).

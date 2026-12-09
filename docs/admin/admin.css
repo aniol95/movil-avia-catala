@@ -138,13 +138,15 @@ input:focus { border-color: var(--focus); }
 
 /* Tabla */
 .search { max-width: 460px; }
-.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+.table-scroll { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+.btn-drop { margin-top: .35rem; }
 table.data { border-collapse: collapse; width: 100%; font-size: .95rem; }
 table.data th, table.data td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
 table.data th { font-weight: 800; background: #f5f7fa; white-space: nowrap; }
 table.data td { overflow-wrap: anywhere; min-width: 6rem; }
 table.data td.date { white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 0; }
 table.data td.email { min-width: 12rem; font-weight: 700; }
+table.data td.int { min-width: 10rem; }
 table.data td.phone { white-space: nowrap; min-width: 0; font-variant-numeric: tabular-nums; }
 table.data td.phone a { font-weight: 700; }
 table.data td.phone a.wa { font-weight: 600; font-size: .85rem; margin-left: .3rem; }

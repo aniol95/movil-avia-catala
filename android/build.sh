@@ -55,11 +55,47 @@ fi
 
 rm -rf build && mkdir -p build/gen build/classes build/dex build/res-gen
 python3 -I tools/make_assets.py "$PHOTO" build/res-gen
+
+# DEV_LOCAL=1: development build for a local backend. Adds, only to a generated copy of the
+# manifest, a network security config that allows plain http to the emulator host alias and
+# loopback (nothing else) plus a dev_local flag the app reads. The normal build has neither.
+MANIFEST=AndroidManifest.xml
+DEV_RES=""
+if [ "${DEV_LOCAL:-0}" = "1" ]; then
+  mkdir -p build/res-dev/xml
+  cat > build/res-dev/xml/network_security_dev.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
+XML
+  python3 -I - AndroidManifest.xml build/AndroidManifest.xml <<'PY'
+import re, sys
+src, dst = sys.argv[1], sys.argv[2]
+text = open(src, encoding="utf-8").read()
+def add(m):
+    tag = m.group(1)[:-1]
+    return (tag + ' android:networkSecurityConfig="@xml/network_security_dev">\n'
+            '        <meta-data android:name="dev_local" android:value="true" />')
+out, n = re.subn(r"(<application\b[^>]*>)", add, text, count=1)
+if n != 1:
+    sys.exit("DEV_LOCAL: <application> tag not found")
+open(dst, "w", encoding="utf-8").write(out)
+PY
+  "$BT/aapt2" compile --dir build/res-dev -o build/res-dev.zip
+  MANIFEST=build/AndroidManifest.xml
+  DEV_RES=build/res-dev.zip
+  echo "DEV_LOCAL build: http allowed only to 10.0.2.2, 127.0.0.1 and localhost"
+fi
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" compile --dir build/res-gen -o build/res-gen.zip
-"$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --java build/gen \
-  --min-sdk-version 28 --target-sdk-version 36 -o build/unsigned.apk build/res.zip build/res-gen.zip
-javac -Xlint:all -Xlint:-options -Xlint:-deprecation --release 11 -classpath "$JAR" \
+"$BT/aapt2" link -I "$JAR" --manifest "$MANIFEST" --java build/gen \
+  --min-sdk-version 28 --target-sdk-version 36 -o build/unsigned.apk build/res.zip build/res-gen.zip $DEV_RES
+javac -encoding UTF-8 -Xlint:all -Xlint:-options -Xlint:-deprecation --release 11 -classpath "$JAR" \
   -d build/classes $(find src build/gen -name '*.java')
 "$BT/d8" --release --min-api 28 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
 cp build/unsigned.apk build/with-dex.apk
@@ -68,3 +104,8 @@ cp build/unsigned.apk build/with-dex.apk
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias abueloos --ks-pass env:ABUELOOS_KS_PASS \
   --key-pass env:ABUELOOS_KS_PASS --out abueloos.apk build/aligned.apk
 "$BT/apksigner" verify abueloos.apk && echo "BUILT $(pwd)/abueloos.apk ($(du -h abueloos.apk | cut -f1))"
+if [ "${DEV_LOCAL:-0}" = "1" ]; then
+  # Never mistaken for a release build: the dev APK gets its own name.
+  mv -f abueloos.apk abueloos-dev.apk && rm -f abueloos.apk.idsig
+  echo "DEV_LOCAL APK: $(pwd)/abueloos-dev.apk"
+fi

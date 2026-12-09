@@ -21,7 +21,7 @@ RAW = PHONE / "res_nano"
 GREEN = (21, 128, 61)
 WHITE = (255, 255, 255)
 
-ART = ["tile_phone", "tile_photos", "tile_camera", "tile_radio", "tile_bank", "tile_sos",
+ART = ["tile_phone", "tile_photos", "tile_camera", "tile_radio", "tile_bank", "tile_sos", "tile_lupa",
        "avatar_hijos", "avatar_nietos", "avatar_casa"]
 
 
