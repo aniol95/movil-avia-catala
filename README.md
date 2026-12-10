@@ -26,8 +26,9 @@ AbueloOS Familia (iPhone o Android) deja a hijos y nietos ver cómo está y camb
 o [sigue la guía paso a paso](#instalar-abueloos-gratis-pidiéndoselo-a-una-ia). Novedades de esta versión: [v0.2.0](https://github.com/htsecurity/movil-abuelos/releases/tag/v0.2.0).
 
 **¿Lo quieres ya preparado?** Si no te apetece montarlo tú, apúntate a la
-[lista de espera del móvil ya preparado](https://htsecurity.github.io/movil-abuelos/#lista) con tu correo o tu teléfono:
-no pagas nada ahora, te contactamos cuando esté listo y decides entonces. **¿Te atascas montándolo?** Abre una
+[lista de espera del móvil ya preparado](https://htsecurity.github.io/movil-abuelos/#lista). El formulario aún no está
+abierto: mientras tanto, escríbenos al correo o al WhatsApp que salen en esa página y te apuntamos nosotros.
+No pagas nada ahora, te contactamos cuando esté listo y decides entonces. **¿Te atascas montándolo?** Abre una
 [incidencia (*issue*)](https://github.com/htsecurity/movil-abuelos/issues/new/choose) y te ayudamos. Las incidencias
 son públicas: no pongas en ellas tu correo, tu teléfono ni datos de tu familia.
 
@@ -63,7 +64,7 @@ son públicas: no pongas en ellas tu correo, tu teléfono ni datos de tu familia
 - Control a distancia: vincular la app con su móvil y, desde ella, abrir, ocultar o mostrar apps,
   añadir o quitar botones de su pantalla (una app o una web) y actualizar la lista de apps.
 
-Los cambios hechos en la app de la familia llegan a su móvil en el siguiente sincronizado (cada 3 minutos).
+Los cambios hechos en la app de la familia llegan a su móvil en la siguiente sincronización (cada 3 minutos).
 
 ![AbueloOS Familia en Android: contactos, medicinas y vista previa de su pantalla](docs/familia-android.jpg)
 
