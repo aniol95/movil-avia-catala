@@ -227,6 +227,9 @@ Always answer the human in their own language.
 6. Verify: `dumpsys device_policy | grep -A3 "Device Owner"` shows
    `admin=ComponentInfo{org.abueloos.os/…}` and the home screen shows.
 7. Optional: the family app (Android or iPhone) and the Supabase cloud, as in `README.md`.
+8. Before the human hands the phone over, tell them the README's «Antes de dárselo» steps: connect the Wi-Fi
+   and remove the SIM PIN in Android Settings (FAMILIA screen › «Abrir Ajustes de Android (wifi, cuentas)»), then
+   protect the phone again. These steps are the human's; you do not run them.
 
 No promise of minutes: the full kiosk needs a phone with no Google account. To undo it, the human taps
 «Quitar la protección (liberar Device Owner)» on the FAMILIA screen, types LIBERAR, confirms with

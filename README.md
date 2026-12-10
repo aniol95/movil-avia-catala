@@ -9,9 +9,9 @@
   <a href="#compilar"><img alt="La familia: iPhone con iOS 17 o Android 8" src="docs/badges/familia.svg"></a>
 </p>
 
-https://github.com/user-attachments/assets/cc6efa2a-49cb-4e83-a5f3-008a96c46759
+https://github.com/user-attachments/assets/2ae18fb3-26d3-4fee-b799-f344c9acdf77
 
-<sub>1 minuto enseñando cómo funciona, con capturas reales de una versión anterior de las pantallas y datos de ejemplo. Música original. Si no se reproduce: [descargar el vídeo](docs/abueloos-promo.mp4).</sub>
+<sub>El anuncio (1:11). Escenas recreadas con IA: las personas no son reales. La app de la familia sale con datos de ejemplo. Voces y música generadas con IA. Si no se reproduce: [descargar el vídeo](docs/abueloos-promo.mp4) o [verlo en YouTube](https://youtube.com/shorts/l6SKEIl_D9g).</sub>
 
 AbueloOS convierte un Android normal en un teléfono sencillo para personas mayores:
 botones enormes con dibujos, las caras de la familia arriba, y nada que se pueda romper o desconfigurar.
@@ -20,6 +20,10 @@ AbueloOS Familia (iPhone o Android) deja a hijos y nietos ver cómo está y camb
 > *English:* AbueloOS turns a stock Android phone into a big-button, can't-break-it phone for elderly
 > people, plus a family app (iPhone or Android) to check on it and change its settings remotely. MIT licensed.
 > Before handing it over, connect Wi-Fi and remove the SIM PIN (see [Antes de dárselo](#antes-de-dárselo)).
+> Video tutorial (Spanish): [install it for free by asking an AI](https://youtu.be/6awlkdtrnnU).
+
+**¿No sabes programar?** Instálalo gratis pidiéndoselo a una IA: [mira el tutorial en vídeo (5:39)](https://youtu.be/6awlkdtrnnU)
+o [sigue la guía paso a paso](#instalar-abueloos-gratis-pidiéndoselo-a-una-ia). Novedades de esta versión: [v0.2.0](https://github.com/htsecurity/movil-abuelos/releases/tag/v0.2.0).
 
 **¿Lo quieres ya preparado?** Si no te apetece montarlo tú, apúntate a la
 [lista de espera del móvil ya preparado](https://htsecurity.github.io/movil-abuelos/#lista) con tu correo o tu teléfono:
@@ -67,6 +71,9 @@ Los cambios hechos en la app de la familia llegan a su móvil en el siguiente si
 
 No hace falta saber programar. Le pides a una IA que lo instale y ella prepara AbueloOS en tu ordenador
 y lo pasa al móvil por el cable. Tú preparas el móvil y le das permiso en cada paso.
+
+**En vídeo:** [el tutorial completo, paso a paso (5:39)](https://youtu.be/6awlkdtrnnU) o
+[la versión corta (59 s)](https://youtube.com/shorts/R6EomOn8PAM).
 
 > ⚠️ **Se borra todo lo del móvil.** Para instalar AbueloOS, el móvil tiene que estar restablecido de fábrica
 > y sin cuenta de Google. Antes, guarda las fotos, los contactos y lo que quieras conservar.
@@ -139,6 +146,11 @@ npx freevibe
 La primera vez, npx pregunta si puede descargar freevibe («Ok to proceed?»): escribe `y` y pulsa Intro.
 Después freevibe pregunta si confías en la carpeta: elige «1. Sí, confiar en esta carpeta y empezar».
 (En la prueba freevibe ya estaba instalado y configurado; la primera vez puede enseñarte alguna pantalla más.)
+
+freevibe ya está en npm y `npx freevibe` lo descarga de ahí (la última versión es la 0.3.3, del 10 de diciembre de
+2026). Al abrirlo así, freevibe te enseña la línea para dejarlo instalado como comando, `npm install -g freevibe`, y luego
+basta con escribir `freevibe`. Para instalar AbueloOS no hace falta. La prueba de esta guía se hizo con la 0.3.0;
+con la 0.3.3 no la hemos repetido.
 
 > **Ojo:** los modelos gratis pueden guardar lo que les envías (freevibe lo avisa en su primera pantalla).
 > No le escribas datos personales ni contraseñas.
