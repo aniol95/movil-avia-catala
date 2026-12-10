@@ -19,6 +19,7 @@ AbueloOS Familia (iPhone o Android) deja a hijos y nietos ver cómo está y camb
 
 > *English:* AbueloOS turns a stock Android phone into a big-button, can't-break-it phone for elderly
 > people, plus a family app (iPhone or Android) to check on it and change its settings remotely. MIT licensed.
+> Before handing it over, connect Wi-Fi and remove the SIM PIN (see [Antes de dárselo](#antes-de-dárselo)).
 
 **¿Lo quieres ya preparado?** Si no te apetece montarlo tú, apúntate a la
 [lista de espera del móvil ya preparado](https://htsecurity.github.io/movil-abuelos/#lista) con tu correo o tu teléfono:
@@ -224,6 +225,23 @@ solo con freevibe.
 ### Si prefieres hacerlo a mano
 
 Sigue [Compilar](#compilar) y [Preparar el móvil](#preparar-el-móvil): son los mismos comandos que ejecuta la IA.
+
+### Antes de dárselo
+
+1. Abre la pantalla FAMILIA (mantén pulsada 4 segundos la parte derecha de la franja de la hora; si la familia puso
+   un número secreto, escríbelo) y toca «Abrir Ajustes de Android (wifi, cuentas)». Se abre el modo técnico, que dura
+   15 minutos.
+2. **Conecta el wifi** de su casa.
+3. **Quita el PIN de la tarjeta SIM**, en esos mismos Ajustes. Si no, cada vez que el móvil se reinicie la SIM se
+   quedará bloqueada hasta que alguien escriba el PIN: tu abuelo o abuela no podrá hacerlo y, mientras tanto, solo podrá
+   llamar a emergencias. El nombre del ajuste cambia según la marca: busca «SIM» en Ajustes.
+4. Al acabar, pulsa el botón de inicio del móvil para volver a AbueloOS y toca el recuadro «TU FAMILIA ESTÁ CON EL
+   MÓVIL» («TOCA AQUÍ AL ACABAR»): sale «LISTO» y el móvil vuelve a estar protegido. Si no ves ese recuadro, abre otra
+   vez la pantalla FAMILIA y sal de ella con su botón «VOLVER AL INICIO»: así también se protege. Si se te olvida, el
+   modo técnico se acaba a los 15 minutos y el móvil vuelve a protegerse la próxima vez que salga la pantalla de inicio
+   de AbueloOS, así que no lo dejes en los Ajustes de Android.
+
+Estos pasos no los hemos probado.
 
 ### Cómo deshacerlo
 
