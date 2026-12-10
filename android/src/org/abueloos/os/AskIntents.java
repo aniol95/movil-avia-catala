@@ -12,7 +12,9 @@ import java.util.concurrent.CopyOnWriteArraySet;
 /**
  * PREGUNTAR: what did the person ask for? Pure Java (no Android), so it is unit-tested on the
  * JVM. Matching works on whole words of the normalized text (lower case, no accents, no
- * punctuation), never on substrings: "ahora" is not "hora" and "a tiempo" is not the weather.
+ * punctuation, so «m'he caigut» is "m he caigut"), never on substrings: "ara" is not "hora" and
+ * "a temps" is not the weather. She speaks Catalan; the Spanish phrases stay too, because many
+ * people mix both and the recognizer sometimes hears one as the other.
  * The order of the checks matters: a fall or feeling ill first, then calls, then the rest.
  */
 final class AskIntents {
@@ -48,27 +50,55 @@ final class AskIntents {
         }
     }
 
-    /** Words people add that never change the meaning ("oye", "por favor"...). */
+    /** Words people add that never change the meaning ("escolta", "si us plau"...). */
     private static final Set<String> FILLERS = new CopyOnWriteArraySet<>(Arrays.asList(
-            "oye", "oiga", "porfa", "porfavor", "eh", "ehh", "pues", "venga", "anda", "bueno", "mira"));
+            "escolta", "escolti", "sisplau", "siusplau", "doncs", "vinga", "apa", "bueno", "mira", "miri", "oi",
+            "eh", "ehh", "ei", "oye", "oiga", "porfa", "porfavor", "pues", "venga", "anda"));
 
     private static final String[] CALL_VERBS = {
+            "truca", "trucar", "truqui", "truquis", "truques", "trucaries", "trucaria", "trucar li", "truca li",
+            "telefona", "telefonar", "marca", "marcar", "parla amb", "parlar amb", "posa m amb", "posam amb",
+            "posa amb", "connecta amb", "comunica amb",
             "llama", "llamar", "llamame", "llamale", "llamala", "llamalo", "llamas", "llames", "llamarle",
-            "llamarla", "telefonea", "telefonear", "marca", "marcar", "habla con", "hablar con", "pon con",
-            "ponme con", "comunica con", "conecta con"};
+            "llamarla", "telefonea", "telefonear", "habla con", "hablar con", "pon con", "ponme con",
+            "comunica con", "conecta con"};
 
     private static final String[] HELP = {
+            "m he caigut", "he caigut", "caigut", "caiguda", "em trobo malament", "em trobo mal", "em sento malament",
+            "estic malament", "estic malalt", "estic malalta", "em fa mal*", "m ofego", "no puc respirar", "socors",
+            "auxili", "emergenci*", "ambulancia", "no em puc aixecar", "no puc aixecar me", "mareig", "marejat",
+            "marejada", "em marejo", "truca al 112", "urgencies",
             "me he caido", "me caido", "me cai", "me he caio", "caido", "me encuentro mal", "me siento mal",
-            "estoy mal", "estoy malo", "estoy mala", "me duele*", "me ahogo", "no puedo respirar", "socorro",
-            "auxilio", "emergencia*", "ambulancia", "no puedo levantarme", "mareo",
+            "estoy mal", "estoy malo", "estoy mala", "me duele*", "me ahogo", "socorro",
+            "auxilio", "emergencia*", "no puedo levantarme", "mareo",
             "mareado", "mareada", "me mareo", "llama al 112", "112", "urgencias"};
 
-    /** Asking for help in general: a named contact to call wins over it ("ayúdame a llamar a mi hija"). */
-    private static final String[] HELP_SOFT = {"ayuda", "ayudame", "necesito ayuda"};
+    /** Asking for help in general: a named contact to call wins over it ("ajuda'm a trucar a la meva filla"). */
+    private static final String[] HELP_SOFT = {"ajuda", "ajudam", "necessito ajuda", "ayuda", "ayudame",
+            "necesito ayuda"};
 
     private static final String[] WHERE = {
+            "on soc", "on estic", "m he perdut", "estic perdut", "estic perduda", "no se on soc", "no se on estic",
+            "on em trobo", "a quin carrer soc", "en quin carrer soc", "quin carrer es aquest", "on es casa meva",
+            "on es la meva casa",
             "donde estoy", "me he perdido", "estoy perdido", "estoy perdida", "no se donde estoy",
             "donde me encuentro", "en que calle estoy", "que calle es esta", "donde esta mi casa"};
+
+    /**
+     * The family app offers Spanish relations («Hija», «Nieto»…) and she says them in Catalan
+     * («la meva filla»): each word on a contact also answers to its other-language forms.
+     */
+    private static final String[][] RELATION_WORDS = {
+            {"hija", "filla", "filles"}, {"hijo", "fill", "fills"}, {"hijos", "fills", "fill"},
+            {"hijas", "filles", "filla"}, {"nieta", "neta", "netes"}, {"nieto", "net", "nets"},
+            {"nietos", "nets", "net"}, {"nietas", "netes", "neta"}, {"hermana", "germana", "germanes"},
+            {"hermano", "germa", "germans"}, {"hermanos", "germans", "germa"}, {"vecina", "veina"},
+            {"vecino", "vei"}, {"medico", "metge", "doctor"}, {"medica", "metgessa", "doctora"},
+            {"sobrina", "neboda"}, {"sobrino", "nebot"}, {"yerno", "gendre"}, {"nuera", "jove"},
+            {"marido", "marit", "home"}, {"esposa", "dona", "muller"}, {"mujer", "dona", "muller"},
+            {"cunado", "cunyat"}, {"cunada", "cunyada"}, {"primo", "cosi"}, {"prima", "cosina"},
+            {"amigo", "amic"}, {"amiga", "amiga"}, {"padre", "pare"}, {"madre", "mare"}, {"tio", "oncle"},
+            {"tia", "tieta"}};
 
     private AskIntents() {}
 
@@ -79,13 +109,13 @@ final class AskIntents {
 
     // ---- Normalizing ----
 
-    /** Lower case, accents and ñ folded ("año" -> "ano"), punctuation dropped, fillers removed. */
+    /** Lower case, accents, ç and ñ folded ("plourà" -> "ploura"), punctuation dropped, fillers removed. */
     static String normalize(String raw) {
         if (raw == null) return "";
         String s = Normalizer.normalize(raw.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "")
                 .replaceAll("[^a-z0-9 ]+", " ")
-                .replaceAll("\\bpor favor\\b", " ")
+                .replaceAll("\\b(si us plau|si et plau|por favor)\\b", " ")
                 .trim();
         List<String> kept = new ArrayList<>();
         for (String w : s.split("\\s+")) {
@@ -101,7 +131,7 @@ final class AskIntents {
 
     /**
      * True when the phrase's words appear one after another. A word ending in "*" matches any word
-     * starting with it ("llov*" matches "llovera").
+     * starting with it ("plou*" matches "ploura").
      */
     static boolean hasPhrase(List<String> words, String phrase) {
         String[] p = phrase.split(" ");
@@ -138,39 +168,51 @@ final class AskIntents {
         Kind torch = torchKind(w);
         if (torch != null) return simple(torch);
         if (isRepeat(w)) return simple(Kind.REPEAT);
-        if (hasAny(w, "pastilla*", "medicina*", "medicament*", "pildora*", "jarabe", "sintrom", "me he tomado",
+        if (hasAny(w, "pastill*", "medicin*", "medicament*", "pindol*", "xarop", "jarabe", "pildora*", "sintrom",
+                "m he pres", "me l he presa", "me les he preses", "he de prendre", "prendre m", "me he tomado",
                 "me la he tomado", "me las he tomado", "tomarme", "tengo que tomar")) {
             return simple(Kind.MEDS);
         }
-        if (hasAny(w, "mensaje*", "sms", "llamada perdida", "llamadas perdidas", "quien me ha llamado",
-                "me ha llamado", "aviso*", "whatsapp")) {
+        if (hasAny(w, "missatge*", "mensaje*", "sms", "trucada perduda", "trucades perdudes", "qui m ha trucat",
+                "m ha trucat", "llamada perdida", "llamadas perdidas", "quien me ha llamado", "me ha llamado",
+                "avis", "avisos", "aviso", "whatsapp")) {
             return simple(Kind.MESSAGES);
         }
         if (isWeather(w)) return new Match(Kind.WEATHER, -1, isTomorrow(w));
-        if (hasAny(w, "noticia*", "periodico", "titulares", "telediario", "actualidad", "que ha pasado",
-                "que pasa en el mundo", "que pasa en espana")) {
+        if (hasAny(w, "notici*", "diari", "titulars", "titulares", "telenoticies", "telediario", "periodico",
+                "actualitat", "actualidad", "que ha passat", "que passa al mon", "que passa a catalunya",
+                "que passa a espanya", "que ha pasado", "que pasa en el mundo", "que pasa en espana")) {
             return simple(Kind.NEWS);
         }
-        if (hasAny(w, "buenos dias", "buenas tardes", "buenas noches", "resumen", "que tengo hoy", "que hay hoy",
+        if (hasAny(w, "bon dia", "bona tarda", "bon vespre", "bona nit", "resum", "que tinc avui", "que hi ha avui",
+                "que toca avui", "com va el dia", "el meu dia", "que faig avui",
+                "buenos dias", "buenas tardes", "buenas noches", "resumen", "que tengo hoy", "que hay hoy",
                 "que toca hoy", "como va el dia", "mi dia", "que hago hoy")) {
             return simple(Kind.SUMMARY);
         }
-        boolean time = hasAny(w, "hora", "horas", "que horas", "las cuantas");
-        boolean date = hasAny(w, "que dia", "dia es hoy", "a cuantos estamos", "a que estamos", "fecha", "que mes",
+        boolean time = hasAny(w, "hora", "hores", "horas", "quina hora", "que horas", "las cuantas");
+        boolean date = hasAny(w, "quin dia", "dia es avui", "a quants som", "a quin dia som", "data", "quin mes",
+                "en quin mes", "quin any", "festiu", "festa", "dia de la setmana",
+                "que dia", "dia es hoy", "a cuantos estamos", "a que estamos", "fecha", "que mes",
                 "en que mes", "que ano", "festivo", "fiesta", "dia de la semana");
         if (time && date) return simple(Kind.TIME_AND_DATE);
         if (time) return simple(Kind.TIME);
         if (date) return simple(Kind.DATE);
-        if (hasAny(w, "bateria", "carga", "cargar", "cargado", "pila")) return simple(Kind.BATTERY);
-        if (hasAny(w, "radio", "emisora", "cope", "rne", "cadena ser", "radio nacional", "radio clasica")) {
+        if (hasAny(w, "bateria", "carrega", "carregar", "carregat", "carga", "cargar", "cargado", "pila")) {
+            return simple(Kind.BATTERY);
+        }
+        if (hasAny(w, "radio", "emissora", "emisora", "rac1", "rac 1", "catalunya radio", "catalunya musica",
+                "radio 4")) {
             return simple(Kind.RADIO);
         }
-        if (hasAny(w, "que puedo pedirte", "que puedes hacer", "que sabes hacer", "que sabes", "para que sirves",
+        if (hasAny(w, "que et puc demanar", "que pots fer", "que saps fer", "que saps", "per a que serveixes",
+                "per que serveixes", "com funciones", "com et faig servir", "que et demano",
+                "que puedo pedirte", "que puedes hacer", "que sabes hacer", "que sabes", "para que sirves",
                 "como funciona", "como te uso", "que te pido", "que te puedo pedir")) {
             return simple(Kind.CAPABILITIES);
         }
-        if (hasAny(w, "gracias", "muchas gracias")) return simple(Kind.THANKS);
-        if (hasAny(w, "hola", "buenas")) return simple(Kind.GREETING);
+        if (hasAny(w, "gracies", "moltes gracies", "merci", "merces", "gracias")) return simple(Kind.THANKS);
+        if (hasAny(w, "hola", "bones", "buenas")) return simple(Kind.GREETING);
         return simple(Kind.UNKNOWN);
     }
 
@@ -179,10 +221,11 @@ final class AskIntents {
     }
 
     private static Kind torchKind(List<String> w) {
-        boolean torch = hasAny(w, "linterna", "linternas");
-        boolean light = hasAny(w, "luz", "luces");
-        boolean off = hasAny(w, "apaga*", "quita*", "quitame");
-        boolean on = hasAny(w, "enciende*", "pon", "ponme", "dame", "necesito", "enciendeme", "prende*", "da");
+        boolean torch = hasAny(w, "llanterna", "llanternes", "linterna", "linternas");
+        boolean light = hasAny(w, "llum", "llums", "luz", "luces");
+        boolean off = hasAny(w, "apaga*", "treu*", "quita*", "quitame");
+        boolean on = hasAny(w, "encen*", "engega*", "posa", "posam", "dona m", "donam", "necessito",
+                "enciende*", "pon", "ponme", "dame", "necesito", "enciendeme", "prende*", "da");
         if (torch) return off ? Kind.TORCH_OFF : Kind.TORCH_ON;
         if (light && off) return Kind.TORCH_OFF;
         if (light && on) return Kind.TORCH_ON;
@@ -190,25 +233,35 @@ final class AskIntents {
     }
 
     private static boolean isRepeat(List<String> w) {
-        return hasAny(w, "repite", "repitelo", "repiteme", "repetir", "otra vez", "mas despacio", "mas alto",
+        return hasAny(w, "repeteix*", "repetir", "repetiu", "una altra vegada", "un altre cop", "torna m ho a dir",
+                "torna ho a dir", "mes a poc a poc", "mes poc a poc", "mes fort", "mes alt", "no t he entes",
+                "no t entenc", "no t he sentit", "no et sento", "que dius", "que has dit", "com dius",
+                "repite", "repitelo", "repiteme", "otra vez", "mas despacio", "mas alto",
                 "no te he entendido", "no te entiendo", "no te he oido", "no te oigo", "como dices", "que has dicho",
                 "que dices");
     }
 
+    /** Phrases with "temps" or "fa" that are not the weather: «arribo a temps», «fa molt que no la veig». */
+    private static final String[] NOT_WEATHER = {"a temps", "quant temps", "molt temps", "poc temps", "al temps",
+            "temps lliure", "fa molt", "fa poc", "fa temps", "a tiempo", "cuanto tiempo", "mucho tiempo",
+            "poco tiempo", "al tiempo", "tiempo libre", "hace mucho", "hace poco"};
+
     private static boolean isWeather(List<String> w) {
-        if (hasAny(w, "llov*", "llue*", "lluvia", "paragua*", "abrigo", "abrigarme", "abrigo", "frio", "calor",
-                "temperatura", "grados", "nieva", "nevar*", "nieve", "tormenta", "viento", "que tiempo",
-                "el tiempo", "tiempo hace", "tiempo va", "tiempo hara", "va a hacer", "hara bueno", "hace bueno",
-                "hace sol")) {
-            return !hasAny(w, "a tiempo", "cuanto tiempo", "mucho tiempo", "poco tiempo", "al tiempo", "tiempo libre",
-                    "hace mucho", "hace poco") || hasAny(w, "llov*", "llue*", "paragua*", "frio", "calor");
+        if (hasAny(w, "plou*", "plour*", "ploure", "pluja", "paraigua*", "abric", "abrigar*", "fred", "calor",
+                "temperatura", "graus", "neva*", "nevar*", "neu", "tempesta", "vent", "quin temps", "el temps",
+                "temps fa", "temps fara", "fara bo", "fa bo", "fa sol",
+                "llov*", "llue*", "lluvia", "paragua*", "abrigo", "abrigarme", "frio", "grados", "nieva", "nieve",
+                "tormenta", "viento", "que tiempo", "el tiempo", "tiempo hace", "tiempo va", "tiempo hara",
+                "va a hacer", "hara bueno", "hace bueno", "hace sol")) {
+            return !hasAny(w, NOT_WEATHER) || hasAny(w, "plou*", "plour*", "pluja", "paraigua*", "fred", "calor",
+                    "llov*", "llue*", "paragua*", "frio");
         }
-        return hasAny(w, "tiempo") && !hasAny(w, "a tiempo", "cuanto tiempo", "mucho tiempo", "poco tiempo",
-                "al tiempo", "tiempo libre");
+        return hasAny(w, "temps", "tiempo") && !hasAny(w, NOT_WEATHER);
     }
 
-    /** "mañana" as the day after, not "esta mañana" / "por la mañana". */
+    /** «demà» is always the day after; in Spanish "mañana" is, but not "esta mañana" / "por la mañana". */
     private static boolean isTomorrow(List<String> w) {
+        if (hasPhrase(w, "dema")) return true;
         return hasPhrase(w, "manana") && !hasAny(w, "esta manana", "la manana", "por la manana");
     }
 
@@ -232,19 +285,37 @@ final class AskIntents {
     private static int scoreWords(List<String> words, String label) {
         int score = 0;
         for (String part : tokens(normalize(label))) {
-            if (part.length() < 3 || "con".equals(part) || "los".equals(part) || "las".equals(part)) continue;
-            String stem = singular(part);
-            for (String w : words) {
-                String ws = singular(w);
-                if (ws.equals(stem)) return 2;
-                if (stem.length() >= 4 && Math.abs(ws.length() - stem.length()) <= 1
-                        && distance(ws, stem) <= (stem.length() >= 7 ? 2 : 1)) score = 1;
+            if (part.length() < 3 || SKIPPED_LABEL_WORDS.contains(part)) continue;
+            for (String form : forms(part)) {
+                String stem = singular(form);
+                for (String w : words) {
+                    String ws = singular(w);
+                    if (ws.equals(stem)) return 2;
+                    if (stem.length() >= 4 && Math.abs(ws.length() - stem.length()) <= 1
+                            && distance(ws, stem) <= (stem.length() >= 7 ? 2 : 1)) score = 1;
+                }
             }
         }
         return score;
     }
 
-    /** "hijos" -> "hijo", "nietas" -> "nieta": the family often writes the relation in plural. */
+    private static final Set<String> SKIPPED_LABEL_WORDS = new CopyOnWriteArraySet<>(Arrays.asList(
+            "con", "los", "las", "amb", "els", "les", "del", "meu", "meva", "mis"));
+
+    /** The word itself plus its forms in the other language («hija» → «filla», «filles»). */
+    private static List<String> forms(String word) {
+        List<String> out = new ArrayList<>();
+        out.add(word);
+        for (String[] group : RELATION_WORDS) {
+            boolean inGroup = false;
+            for (String g : group) if (g.equals(word)) inGroup = true;
+            if (!inGroup) continue;
+            for (String g : group) if (!out.contains(g)) out.add(g);
+        }
+        return out;
+    }
+
+    /** "fills" -> "fill", "nietas" -> "nieta": the family often writes the relation in plural. */
     private static String singular(String w) {
         return w.length() > 4 && w.endsWith("s") ? w.substring(0, w.length() - 1) : w;
     }

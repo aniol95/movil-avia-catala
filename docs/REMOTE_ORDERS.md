@@ -77,7 +77,7 @@ Como mucho, 6 frases fijas por mayor cada 10 minutos.
 
 ## 2. Firma de las órdenes
 
-**Código de vinculación** (lo genera el móvil en la pantalla FAMILIA › «Vincular la app de la familia»):
+**Código de vinculación** (lo genera el móvil en la pantalla FAMÍLIA › «Vincular l'app de la família»):
 16 caracteres del alfabeto `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (sin I, O, 0 ni 1; 80 bits), que se
 enseña como `ABCD-EFGH-JKLM-NPQR`. **Normalizar**: pasar a mayúsculas y quitar espacios y guiones;
 si no quedan exactamente 16 caracteres del alfabeto, el código no vale.

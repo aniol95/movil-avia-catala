@@ -19,7 +19,7 @@ import java.util.Locale;
  * The position is rounded to 2 decimals (about 1 km) and the forecast is kept 30 minutes.
  */
 final class AskWeather {
-    static final String CREDIT = "Datos del tiempo: MET Norway (api.met.no), licencia CC BY 4.0";
+    static final String CREDIT = "Dades del temps: MET Norway (api.met.no), llicència CC BY 4.0";
     private static final String URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.2f&lon=%.2f";
     private static final long CACHE_MS = 30 * 60_000L;
     private static final int MAX_BYTES = 512 * 1024;

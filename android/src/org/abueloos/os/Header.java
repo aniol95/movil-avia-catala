@@ -23,7 +23,7 @@ import java.util.Locale;
  * panel (HomeActivity refuses during a call). The battery is never spoken from here.
  */
 final class Header {
-    private static final Locale SPANISH = new Locale("es", "ES");
+    private static final Locale CATALAN = new Locale("ca", "ES");
     private static final int PAD_SIDE_DP = 12;
     private static final int PAD_VERT_DP = 4;
     /** 8 dp, not 12: at 360 (and 400) a 12 dp gap cuts «30 de septiembre» / «POR LA MAÑANA». */
@@ -122,7 +122,7 @@ final class Header {
         return Ui.dp(c, 120, 108);
     }
 
-    /** "Son las cinco y cuarto de la tarde. Hoy es martes, 8 de diciembre." */
+    /** "És un quart de sis de la tarda. Avui és dimarts, 8 de desembre." */
     static String spokenNow(Calendar now) {
         return SpokenTime.now(now);
     }
@@ -133,12 +133,12 @@ final class Header {
 
     void refreshClock() {
         Calendar now = Calendar.getInstance();
-        // es-ES writes «8:05», not «08:05»: the leading zero costs 20 dp the right column needs.
+        // ca-ES writes «8:05», not «08:05»: the leading zero costs 20 dp the right column needs.
         String pattern = DateFormat.is24HourFormat(c) ? "H:mm" : "h:mm";
-        clock.setText(new SimpleDateFormat(pattern, SPANISH).format(now.getTime()));
-        String day = new SimpleDateFormat("EEEE", SPANISH).format(now.getTime());
-        weekday.setText(day.substring(0, 1).toUpperCase(SPANISH) + day.substring(1));
-        date.setText(new SimpleDateFormat("d 'de' MMMM", SPANISH).format(now.getTime()));
+        clock.setText(new SimpleDateFormat(pattern, CATALAN).format(now.getTime()));
+        String day = new SimpleDateFormat("EEEE", CATALAN).format(now.getTime());
+        weekday.setText(day.substring(0, 1).toUpperCase(CATALAN) + day.substring(1));
+        date.setText(new SimpleDateFormat("d MMMM", CATALAN).format(now.getTime()));
         dayPart.setText(SpokenTime.dayPartPhrase(now));
         left.setContentDescription(spokenNow(now));
     }

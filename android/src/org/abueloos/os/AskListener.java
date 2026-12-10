@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * PREGUNTAR: listens with the phone's own speech recognizer (Spanish of Spain, offline when
+ * PREGUNTAR: listens with the phone's own speech recognizer (Catalan, offline when
  * possible), so understanding costs nothing. On Android 13+ the on-device recognizer is tried
  * first; if it fails because the language is missing or it errors, the default one is used.
  * Main thread only (SpeechRecognizer requires it).
@@ -33,7 +33,7 @@ final class AskListener {
         void onUnavailable();
     }
 
-    private static final String LANG = "es-ES";
+    private static final String LANG = "ca-ES";
     /** Older people pause mid-sentence: allow a longer silence before ending (hint; some engines ignore it). */
     private static final long END_SILENCE_MS = 2_000L;
     private static final int ERROR_LANGUAGE_NOT_SUPPORTED = 12;
@@ -44,7 +44,7 @@ final class AskListener {
     private SpeechRecognizer recognizer;
     private boolean onDevice;
     private boolean triedDefault;
-    /** EXTRA_PREFER_OFFLINE for this turn; dropped once when the offline Spanish pack is missing. */
+    /** EXTRA_PREFER_OFFLINE for this turn; dropped once when the offline Catalan pack is missing. */
     private boolean preferOffline = true;
     private boolean listening;
 
@@ -173,7 +173,7 @@ final class AskListener {
                 if (!begin(false)) callback.onUnavailable();
             } else if (!onDevice && preferOffline && (error == ERROR_LANGUAGE_NOT_SUPPORTED
                     || error == ERROR_LANGUAGE_UNAVAILABLE)) {
-                // No offline Spanish pack: the phone's own online recognizer may still understand her.
+                // No offline Catalan pack: the phone's own online recognizer may still understand her.
                 preferOffline = false;
                 if (!begin(false)) callback.onUnavailable();
             } else if (error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT

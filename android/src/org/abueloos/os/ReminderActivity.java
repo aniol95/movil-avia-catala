@@ -51,7 +51,7 @@ public final class ReminderActivity extends Activity {
     static final String DEMO_ID = "demo";
     static final String DEMO_FASTING_ID = "demo_fasting";
 
-    private static final Locale SPANISH = new Locale("es", "ES");
+    private static final Locale CATALAN = new Locale("ca", "ES");
     /** A second showing of the same reminder within this time makes no sound (post-call hook + resume). */
     private static final long ANNOUNCE_GAP_MS = 30_000L;
     /** The chime plays this long before the voice starts. */
@@ -214,7 +214,7 @@ public final class ReminderActivity extends Activity {
         content.addView(buildPhotoCard(fasting), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        CharSequence nameText = fasting ? getString(R.string.reminder_fasting_name) : item.title.toUpperCase(SPANISH);
+        CharSequence nameText = fasting ? getString(R.string.reminder_fasting_name) : item.title.toUpperCase(CATALAN);
         TextView name = Ui.text(this, nameText, Ui.Type.TITLE, R.color.ink);
         float nameMax = fasting ? NAME_FASTING_SP : NAME_MAX_SP;
         name.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.textPx(this, nameMax, false));
@@ -287,7 +287,7 @@ public final class ReminderActivity extends Activity {
         if (item.fastingAlert) return getString(R.string.reminder_fasting_howto);
         if (DEMO_ID.equals(item.id)) return getString(R.string.reminder_demo_howto);
         Calendar dose = doseTime(item);
-        // Without the part of the day: «A las nueve menos cuarto de la mañana» does not fit 360 dp.
+        // Without the part of the day: «A tres quarts de nou del matí» does not fit 360 dp.
         return dose == null ? "" : capitalize(getString(R.string.reminder_at_time, clockWords(dose)));
     }
 
@@ -306,7 +306,7 @@ public final class ReminderActivity extends Activity {
             new Thread(() -> FamilySyncClient.reportReminderConfirmed(getApplicationContext(), target.id),
                     "confirm-med").start();
         }
-        String elder = AbueloStore.elderName(this).toUpperCase(SPANISH);
+        String elder = AbueloStore.elderName(this).toUpperCase(CATALAN);
         Sheet.confirm(this, R.drawable.ic_check, getString(R.string.reminder_done_title, elder),
                 getString(R.string.reminder_done_sentence), Ui.CONFIRM_SHEET_MS, this::finish);
         speakInsteadOfSheet(R.string.reminder_spoken_done);
@@ -328,7 +328,7 @@ public final class ReminderActivity extends Activity {
         }
         Calendar when = Calendar.getInstance();
         when.add(Calendar.MINUTE, ReminderScheduler.SNOOZE_MIN);
-        String title = getString(R.string.reminder_later_title, clockWords(when).toUpperCase(SPANISH));
+        String title = getString(R.string.reminder_later_title, clockWords(when).toUpperCase(CATALAN));
         Sheet.confirm(this, R.drawable.ic_schedule, title, null, Ui.CONFIRM_SHEET_MS, this::finish);
         speakInsteadOfSheet(R.string.reminder_spoken_later);
     }
@@ -508,12 +508,12 @@ public final class ReminderActivity extends Activity {
         return getString(R.string.reminder_spoken_dose, elder, lowerFirst(now), doseObject(r.title));
     }
 
-    /** «la pastilla de la tensión», «tu medicina: sintrom». */
+    /** «la pastilla de la pressió», «la teva medicina: sintrom». */
     private String doseObject(String title) {
-        String t = title == null ? "" : title.trim().toLowerCase(SPANISH);
+        String t = title == null ? "" : title.trim().toLowerCase(CATALAN);
         if (t.isEmpty()) return getString(R.string.reminder_dose_default);
         for (String a : getResources().getStringArray(R.array.reminder_dose_articles)) {
-            if (t.startsWith(a + " ")) return t;
+            if (t.startsWith(a + " ") || ((a.endsWith("'") || a.endsWith("’")) && t.startsWith(a))) return t;
         }
         for (String f : getResources().getStringArray(R.array.reminder_dose_feminine_words)) {
             if (t.startsWith(f)) return getString(R.string.reminder_dose_feminine, t);
@@ -604,12 +604,9 @@ public final class ReminderActivity extends Activity {
         return cal;
     }
 
-    /** «las nueve y cuarto», without the part of the day (the title-bar takeover wording is shorter). */
+    /** «un quart de deu», without the part of the day (the title-bar takeover wording is shorter). */
     static String clockWords(Calendar when) {
-        String t = SpokenTime.time(when);
-        int cut = t.indexOf(" de la ");
-        if (cut < 0) cut = t.indexOf(" del ");
-        return cut > 0 ? t.substring(0, cut) : t;
+        return SpokenTime.clock(when.get(Calendar.HOUR_OF_DAY), when.get(Calendar.MINUTE));
     }
 
     /** A photo of the box, decoded no larger than the screen needs. */
@@ -628,11 +625,11 @@ public final class ReminderActivity extends Activity {
     }
 
     private static String capitalize(String s) {
-        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(SPANISH) + s.substring(1);
+        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(CATALAN) + s.substring(1);
     }
 
     private static String lowerFirst(String s) {
-        return s.isEmpty() ? s : s.substring(0, 1).toLowerCase(SPANISH) + s.substring(1);
+        return s.isEmpty() ? s : s.substring(0, 1).toLowerCase(CATALAN) + s.substring(1);
     }
 
     @Override

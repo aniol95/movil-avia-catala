@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PREGUNTAR: turns the MET Norway hourly forecast into plain Spanish with practical advice
+ * PREGUNTAR: turns the MET Norway hourly forecast into plain Catalan with practical advice
  * (umbrella when it rains, coat below 12 degrees). Pure Java: the Android side parses the JSON
  * into {@link Point}s, everything here is unit-tested on the JVM. Times are UTC in the data and
  * the day is the Madrid day.
@@ -72,23 +72,23 @@ final class AskForecast {
 
     // ---- Symbols ----
 
-    /** MET Norway symbol code ("lightrainshowers_day") in plain Spanish ("chubascos flojos"). */
+    /** MET Norway symbol code ("lightrainshowers_day") in plain Catalan ("ruixats febles"). */
     static String sky(String symbol) {
         String s = symbol.replace("_day", "").replace("_night", "").replace("_polartwilight", "");
-        if (s.contains("thunder")) return "tormenta";
-        if (s.contains("sleet")) return "aguanieve";
-        if (s.contains("snow")) return s.startsWith("heavy") ? "mucha nieve" : "nieve";
-        if (s.contains("rainshowers")) return s.startsWith("light") ? "chubascos flojos" : "chubascos";
+        if (s.contains("thunder")) return "tempesta";
+        if (s.contains("sleet")) return "aiguaneu";
+        if (s.contains("snow")) return s.startsWith("heavy") ? "molta neu" : "neu";
+        if (s.contains("rainshowers")) return s.startsWith("light") ? "ruixats febles" : "ruixats";
         if (s.contains("rain")) {
-            if (s.startsWith("light")) return "lluvia floja";
-            return s.startsWith("heavy") ? "lluvia fuerte" : "lluvia";
+            if (s.startsWith("light")) return "pluja feble";
+            return s.startsWith("heavy") ? "pluja forta" : "pluja";
         }
         switch (s) {
-            case "clearsky": return "despejado";
-            case "fair": return "casi despejado";
-            case "partlycloudy": return "nubes y claros";
-            case "cloudy": return "nublado";
-            case "fog": return "niebla";
+            case "clearsky": return "serè";
+            case "fair": return "gairebé serè";
+            case "partlycloudy": return "núvols i clarianes";
+            case "cloudy": return "ennuvolat";
+            case "fog": return "boira";
             default: return "";
         }
     }
@@ -152,70 +152,71 @@ final class AskForecast {
     }
 
     private static String rainWhen(boolean morning, boolean afternoon, boolean night) {
-        if (morning && afternoon) return "todo el día";
-        if (morning) return "por la mañana";
-        if (afternoon) return "por la tarde";
-        if (night) return "por la noche";
+        if (morning && afternoon) return "tot el dia";
+        if (morning) return "al matí";
+        if (afternoon) return "a la tarda";
+        if (night) return "a la nit";
         return "";
     }
 
     // ---- Sentences ----
 
-    /** Full answer for "¿qué tiempo hace?" (today) or "¿y mañana?" (tomorrow). */
+    /** Full answer for "quin temps fa?" (today) or "i demà?" (tomorrow). */
     static String spoken(Day d, boolean tomorrow, String place) {
-        if (d == null) return "Ahora mismo no tengo el tiempo. Prueba otra vez dentro de un rato.";
-        String where = place == null || place.isEmpty() ? "" : " en " + place;
+        if (d == null) return "Ara mateix no tinc el temps. Torna-ho a provar d'aquí a una estona.";
+        String where = place == null || place.isEmpty() ? "" : " a " + place;
         StringBuilder sb = new StringBuilder();
         if (tomorrow) {
-            sb.append("Mañana").append(where).append(": ").append(skyOr(d.sky, "tiempo variable"))
-                    .append(", con máxima de ").append(d.max).append(" grados y mínima de ").append(d.min).append(". ");
+            sb.append("Demà").append(where).append(": ").append(skyOr(d.sky, "temps variable"))
+                    .append(", amb una màxima de ").append(d.max).append(" graus i una mínima de ").append(d.min)
+                    .append(". ");
         } else {
-            sb.append("Ahora").append(where).append(" hace ").append(d.nowTemp).append(" grados");
-            if (!d.nowSky.isEmpty()) sb.append(" y está ").append(withArticle(d.nowSky));
-            sb.append(". Lo que queda de hoy, entre ").append(d.min).append(" y ").append(d.max).append(" grados. ");
+            sb.append("Ara").append(where).append(" fa ").append(d.nowTemp).append(" graus");
+            if (!d.nowSky.isEmpty()) sb.append(" i ").append(nowClause(d.nowSky));
+            sb.append(". El que queda d'avui, entre ").append(d.min).append(" i ").append(d.max).append(" graus. ");
         }
         sb.append(rainSentence(d, tomorrow)).append(' ').append(advice(d, tomorrow));
         return sb.toString().trim();
     }
 
-    /** One sentence for the day summary: "Hoy, nubes y claros, entre 3 y 14 grados; no va a llover." */
+    /** One sentence for the day summary: "El temps d'avui: núvols i clarianes, entre 3 i 14 graus; no plourà." */
     static String oneLine(Day d) {
         if (d == null) return "";
-        String rain = d.rains() ? "va a llover " + d.rainWhen : "no va a llover";
-        return "El tiempo de hoy: " + skyOr(d.sky, "variable") + ", entre " + d.min + " y " + d.max
-                + " grados; " + rain + ". " + advice(d, false);
+        String rain = d.rains() ? "plourà " + d.rainWhen : "no plourà";
+        return "El temps d'avui: " + skyOr(d.sky, "variable") + ", entre " + d.min + " i " + d.max
+                + " graus; " + rain + ". " + advice(d, false);
     }
 
     private static String rainSentence(Day d, boolean tomorrow) {
-        String when = tomorrow ? "Mañana" : "Hoy";
-        if (d.storm) return "Puede haber tormenta " + d.rainWhen + ".";
-        if (d.snow) return "Puede nevar " + d.rainWhen + ".";
-        if (d.rains()) return "Va a llover " + d.rainWhen + ".";
-        return when + " no va a llover.";
+        String when = tomorrow ? "Demà" : "Avui";
+        if (d.storm) return "Pot haver-hi tempesta " + d.rainWhen + ".";
+        if (d.snow) return "Pot nevar " + d.rainWhen + ".";
+        if (d.rains()) return "Plourà " + d.rainWhen + ".";
+        return when + " no plourà.";
     }
 
     /** Umbrella if it rains, coat below 12 degrees, water if it is very hot; "" when nothing applies. */
     static String advice(Day d, boolean tomorrow) {
         List<String> tips = new ArrayList<>();
-        if (d.rains() || d.snow || d.storm) tips.add("coge el paraguas si sales");
+        if (d.rains() || d.snow || d.storm) tips.add("agafa el paraigua si surts");
         int coldest = d.nowTemp == null || tomorrow ? d.min : Math.min(d.nowTemp, d.max);
-        if (coldest < VERY_COLD_BELOW_C) tips.add("abrígate mucho, que hace mucho frío");
-        else if (coldest < COAT_BELOW_C) tips.add("ponte el abrigo, que hace fresco");
-        if (d.max >= HOT_FROM_C) tips.add("bebe agua y no salgas en las horas de más sol");
+        if (coldest < VERY_COLD_BELOW_C) tips.add("abriga't molt, que fa molt de fred");
+        else if (coldest < COAT_BELOW_C) tips.add("posa't l'abric, que fa fresca");
+        if (d.max >= HOT_FROM_C) tips.add("beu aigua i no surtis a les hores de més sol");
         if (tips.isEmpty()) return "";
-        return AskSayings.capitalize(String.join(" y ", tips)) + ".";
+        return AskSayings.capitalize(String.join(" i ", tips)) + ".";
     }
 
     private static String skyOr(String sky, String other) {
         return sky.isEmpty() ? other : sky;
     }
 
-    /** "despejado" -> "despejado"; "niebla" -> "con niebla"; "lluvia" -> "lloviendo". */
-    private static String withArticle(String sky) {
-        if (sky.contains("lluvia") || sky.contains("chubascos")) return "lloviendo";
-        if (sky.equals("nieve") || sky.equals("mucha nieve")) return "nevando";
-        if (sky.equals("nubes y claros")) return "con nubes y claros";
-        if (sky.equals("niebla") || sky.equals("tormenta") || sky.equals("aguanieve")) return "con " + sky;
-        return sky;
+    /** What the sky is doing now: "serè" -> "està serè"; "boira" -> "hi ha boira"; "pluja" -> "plou". */
+    private static String nowClause(String sky) {
+        if (sky.contains("pluja") || sky.contains("ruixats")) return "plou";
+        if (sky.equals("neu") || sky.equals("molta neu")) return "neva";
+        if (sky.equals("aiguaneu")) return "cau aiguaneu";
+        if (sky.equals("núvols i clarianes") || sky.equals("boira") || sky.equals("tempesta")) return "hi ha " + sky;
+        return "està " + sky;
     }
 }

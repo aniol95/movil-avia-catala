@@ -5,76 +5,121 @@ import java.util.Calendar;
 import java.util.Locale;
 
 /**
- * Times and days as people say them in Spain («las cinco y cuarto de la tarde»), never «17:15».
+ * Times and days as people say them in Catalonia, with the traditional quarters
+ * («un quart de sis de la tarda», «dos quarts d'una del migdia»), never «17:15».
  * Pure Java (no Context), so it also runs in the JVM self-test.
  */
 public final class SpokenTime {
-    private static final Locale SPANISH = new Locale("es", "ES");
-    private static final String[] HOUR_WORDS = {"doce", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete",
-            "ocho", "nueve", "diez", "once", "doce"};
+    private static final Locale CATALAN = new Locale("ca", "ES");
+    /** Hours as a clock says them: «les dues», «la una». Index 0 and 12 are both «dotze». */
+    private static final String[] HOUR_WORDS = {"dotze", "una", "dues", "tres", "quatre", "cinc", "sis", "set",
+            "vuit", "nou", "deu", "onze", "dotze"};
     private static final int DAYS_NAMED_BY_WEEKDAY = 6;
-    private static final String[] MINUTE_WORDS = {"", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete",
-            "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete",
-            "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro",
-            "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"};
+    /** Minutes 1-14 as said after «i»: «les cinc i deu», «un quart i tres minuts de sis». */
+    private static final String[] MINUTE_WORDS = {"", "un", "dos", "tres", "quatre", "cinc", "sis", "set",
+            "vuit", "nou", "deu", "onze", "dotze", "tretze", "catorze"};
+    private static final String[] QUARTERS = {"", "un quart", "dos quarts", "tres quarts"};
 
     /** Part-of-day words for the title bar (one word) and the home band (phrase). */
-    public static final String WORD_MORNING = "MAÑANA";
-    public static final String WORD_MIDDAY = "MEDIODÍA";
-    public static final String WORD_AFTERNOON = "TARDE";
-    public static final String WORD_NIGHT = "NOCHE";
-    public static final String PHRASE_MORNING = "POR LA MAÑANA";
-    public static final String PHRASE_MIDDAY = "A MEDIODÍA";
-    public static final String PHRASE_AFTERNOON = "POR LA TARDE";
-    public static final String PHRASE_NIGHT = "POR LA NOCHE";
+    public static final String WORD_MORNING = "MATÍ";
+    public static final String WORD_MIDDAY = "MIGDIA";
+    public static final String WORD_AFTERNOON = "TARDA";
+    public static final String WORD_NIGHT = "NIT";
+    public static final String PHRASE_MORNING = "AL MATÍ";
+    public static final String PHRASE_MIDDAY = "AL MIGDIA";
+    public static final String PHRASE_AFTERNOON = "A LA TARDA";
+    public static final String PHRASE_NIGHT = "A LA NIT";
 
     private SpokenTime() {}
 
-    /** «Son las cinco y cuarto de la tarde. Hoy es martes, 8 de diciembre.» */
+    /** «Són les cinc i deu de la tarda. Avui és dimarts, 8 de desembre.» */
     public static String now(Calendar now) {
-        String day = new SimpleDateFormat("EEEE, d 'de' MMMM", SPANISH).format(now.getTime());
-        return timeSentence(now) + " Hoy es " + day + ".";
+        // In Catalan the month's format name already carries its preposition: «de desembre», «d’abril».
+        String day = new SimpleDateFormat("EEEE, d MMMM", CATALAN).format(now.getTime());
+        return timeSentence(now) + " Avui és " + day + ".";
     }
 
-    /** «Son las cinco y cuarto de la tarde.» / «Es la una y media de la tarde.» */
+    /** «Són les cinc de la tarda.» / «És la una del migdia.» / «És un quart de sis de la tarda.» */
     public static String timeSentence(Calendar when) {
-        String t = time(when);
-        String verb = t.startsWith("la una") ? "Es " : "Son ";
-        return verb + t + ".";
+        return sentence(time(when)) + ".";
     }
 
-    /** «las cinco y cuarto de la tarde», «las doce y media del mediodía». */
+    /** «Són les …» or «És …»: «la una» and «un quart» take the singular verb. */
+    static String sentence(String time) {
+        String verb = time.startsWith("la una") || time.startsWith("un quart") ? "És " : "Són ";
+        return verb + time;
+    }
+
+    /** «un quart de sis de la tarda», «les dotze del migdia». */
     public static String time(Calendar when) {
         int h = when.get(Calendar.HOUR_OF_DAY);
         int m = when.get(Calendar.MINUTE);
-        int shown = m > 30 ? (h + 1) % 24 : h;
-        int h12 = shown % 12 == 0 ? 12 : shown % 12;
-        String hour = h12 == 1 ? "la una" : "las " + HOUR_WORDS[h12];
-        return hour + minutesPhrase(m) + partOfDayForSpeech(shown);
+        return clock(h, m) + " " + partOfDayForSpeech(h);
     }
 
-    /** «hoy, a las cinco y cuarto de la tarde», «ayer, a la una del mediodía», «el lunes, a las…». */
+    /**
+     * The time without the part of the day: «les cinc», «la una i deu», «un quart de sis»,
+     * «dos quarts i cinc d'una», «tres quarts i dos minuts de nou».
+     */
+    public static String clock(int hour24, int minute) {
+        if (minute < 15) {
+            String hour = hourWithArticle(hour24);
+            return minute == 0 ? hour : hour + " i " + minutesWords(minute);
+        }
+        int quarters = minute / 15;
+        int extra = minute % 15;
+        StringBuilder sb = new StringBuilder(QUARTERS[quarters]);
+        if (extra > 0) sb.append(" i ").append(minutesWords(extra));
+        return sb.append(' ').append(ofHour((hour24 + 1) % 24)).toString();
+    }
+
+    /** «la una», «les dues», «les dotze». */
+    static String hourWithArticle(int hour24) {
+        int h12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+        return h12 == 1 ? "la una" : "les " + HOUR_WORDS[h12];
+    }
+
+    /** «de sis», «d'una», «d'onze»: the hour a quarter counts towards. */
+    private static String ofHour(int hour24) {
+        int h12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+        String w = HOUR_WORDS[h12];
+        return (h12 == 1 || h12 == 11 ? "d'" : "de ") + w;
+    }
+
+    /** «cinc», «deu», «un minut», «tres minuts»: plain number only for 5 and 10, as people say them. */
+    private static String minutesWords(int m) {
+        String w = minuteWord(m);
+        if (m % 5 == 0) return w;
+        return w + (m == 1 ? " minut" : " minuts");
+    }
+
+    /** Minutes 1-14 in words («deu»), so a time on screen never mixes words and digits. */
+    static String minuteWord(int m) {
+        return m >= 1 && m < MINUTE_WORDS.length ? MINUTE_WORDS[m] : String.valueOf(m);
+    }
+
+    /** «avui, a les cinc de la tarda», «ahir, a la una del migdia», «dilluns, a un quart de…». */
     public static String whenPhrase(long millis) {
         Calendar when = Calendar.getInstance();
         when.setTimeInMillis(millis);
         return relativeDay(when, Calendar.getInstance()) + ", a " + time(when);
     }
 
-    /** «hoy», «ayer», «el lunes» (this past week), «el 30 de noviembre», «el 30 de noviembre de 2025». */
+    /** «avui», «ahir», «dilluns» (this past week), «el 30 de novembre», «el 30 de novembre de 2025». */
     public static String relativeDay(Calendar when, Calendar now) {
         int days = daysBetween(when, now);
-        if (days == 0) return "hoy";
-        if (days == 1) return "ayer";
-        if (days == -1) return "mañana";
+        if (days == 0) return "avui";
+        if (days == 1) return "ahir";
+        if (days == -1) return "demà";
         if (days > 1 && days <= DAYS_NAMED_BY_WEEKDAY) {
-            return "el " + new SimpleDateFormat("EEEE", SPANISH).format(when.getTime());
+            return new SimpleDateFormat("EEEE", CATALAN).format(when.getTime());
         }
         boolean sameYear = when.get(Calendar.YEAR) == now.get(Calendar.YEAR);
-        String pattern = sameYear ? "d 'de' MMMM" : "d 'de' MMMM 'de' yyyy";
-        return "el " + new SimpleDateFormat(pattern, SPANISH).format(when.getTime());
+        String pattern = sameYear ? "d MMMM" : "d MMMM 'de' yyyy";
+        return "el " + new SimpleDateFormat(pattern, CATALAN).format(when.getTime());
     }
 
-    /** «MAÑANA» 06:00-12:59, «MEDIODÍA» 13:00-15:29, «TARDE» 15:30-20:59, «NOCHE» 21:00-05:59. */
+    /** «MATÍ» 06:00-12:59, «MIGDIA» 13:00-15:29, «TARDA» 15:30-20:59, «NIT» 21:00-05:59. */
     public static String dayPartWord(Calendar when) {
         switch (dayPart(when)) {
             case 0: return WORD_MORNING;
@@ -84,7 +129,7 @@ public final class SpokenTime {
         }
     }
 
-    /** «POR LA MAÑANA», «A MEDIODÍA», «POR LA TARDE», «POR LA NOCHE» (same ranges as dayPartWord). */
+    /** «AL MATÍ», «AL MIGDIA», «A LA TARDA», «A LA NIT» (same ranges as dayPartWord). */
     public static String dayPartPhrase(Calendar when) {
         switch (dayPart(when)) {
             case 0: return PHRASE_MORNING;
@@ -103,27 +148,14 @@ public final class SpokenTime {
         return 3;
     }
 
-    private static String minutesPhrase(int m) {
-        if (m == 0) return "";
-        if (m == 15) return " y cuarto";
-        if (m == 30) return " y media";
-        if (m == 45) return " menos cuarto";
-        if (m < 30) return " y " + minuteWord(m);
-        return " menos " + minuteWord(60 - m);
-    }
-
-    /** Minutes 1-29 in words («veintidós»), so a time on screen never mixes words and digits. */
-    static String minuteWord(int m) {
-        return m >= 1 && m < MINUTE_WORDS.length ? MINUTE_WORDS[m] : String.valueOf(m);
-    }
-
-    /** The speech wording keeps its own ranges (madrugada, mediodía at 12), as the clock tap always said. */
-    private static String partOfDayForSpeech(int shownHour) {
-        if (shownHour == 0 || shownHour >= 21) return " de la noche";
-        if (shownHour <= 5) return " de la madrugada";
-        if (shownHour <= 11) return " de la mañana";
-        if (shownHour == 12) return " del mediodía";
-        return " de la tarde";
+    /** «de la nit», «de la matinada», «del matí», «del migdia», «de la tarda», «del vespre». */
+    static String partOfDayForSpeech(int hour24) {
+        if (hour24 == 0 || hour24 >= 21) return "de la nit";
+        if (hour24 <= 5) return "de la matinada";
+        if (hour24 <= 11) return "del matí";
+        if (hour24 <= 14) return "del migdia";
+        if (hour24 <= 19) return "de la tarda";
+        return "del vespre";
     }
 
     private static int daysBetween(Calendar when, Calendar now) {

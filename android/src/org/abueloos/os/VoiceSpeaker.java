@@ -8,7 +8,8 @@ import android.util.Log;
 import java.util.Locale;
 
 /**
- * Speaks Spanish aloud with the warmest Spanish voice installed on the phone (Android TextToSpeech).
+ * Speaks Catalan aloud with the warmest Catalan voice installed on the phone (Android TextToSpeech).
+ * With no Catalan voice at all it falls back to a Spanish one, which still reads Catalan understandably.
  */
 public final class VoiceSpeaker {
     private static final String TAG = "AbueloVoice";
@@ -35,9 +36,12 @@ public final class VoiceSpeaker {
                         return;
                     }
                     if (tts != null) {
-                        Locale es = new Locale("es", "ES");
-                        tts.setLanguage(es);
-                        selectWarmestSpanishVoice(tts);
+                        int lang = tts.setLanguage(CATALAN);
+                        if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            Log.w(TAG, "no Catalan voice installed (" + lang + "), using Spanish");
+                            tts.setLanguage(FALLBACK);
+                        }
+                        selectWarmestVoice(tts);
                         tts.setSpeechRate(0.91f);
                         tts.setPitch(0.98f);
                         ttsReady = true;
@@ -74,14 +78,22 @@ public final class VoiceSpeaker {
         pendingDone = null;
     }
 
-    private static void selectWarmestSpanishVoice(TextToSpeech engine) {
+    private static final Locale CATALAN = new Locale("ca", "ES");
+    private static final Locale FALLBACK = new Locale("es", "ES");
+
+    /** Best Catalan voice; a Spanish one only when the phone has no Catalan voice at all. */
+    private static void selectWarmestVoice(TextToSpeech engine) {
+        if (!selectWarmestVoice(engine, CATALAN.getLanguage())) selectWarmestVoice(engine, FALLBACK.getLanguage());
+    }
+
+    private static boolean selectWarmestVoice(TextToSpeech engine, String language) {
         try {
-            if (engine.getVoices() == null) return;
+            if (engine.getVoices() == null) return false;
             Voice best = null;
             int bestScore = -1;
             for (Voice v : engine.getVoices()) {
                 Locale loc = v.getLocale();
-                if (loc != null && "es".equalsIgnoreCase(loc.getLanguage())) {
+                if (loc != null && language.equalsIgnoreCase(loc.getLanguage())) {
                     int score = v.getQuality();
                     if ("ES".equalsIgnoreCase(loc.getCountry())) score += 200;
                     if (v.getName().toLowerCase().contains("network")
@@ -97,8 +109,10 @@ public final class VoiceSpeaker {
             }
             if (best != null) {
                 engine.setVoice(best);
+                return true;
             }
         } catch (RuntimeException ignored) {}
+        return false;
     }
 
     /**
@@ -121,16 +135,16 @@ public final class VoiceSpeaker {
         }
     }
 
-    private static final String[] SPANISH_DIGITS = {
-            "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"
+    private static final String[] CATALAN_DIGITS = {
+            "zero", "u", "dos", "tres", "quatre", "cinc", "sis", "set", "vuit", "nou"
     };
 
     private static final java.util.regex.Pattern PHONE_IN_SPEECH = java.util.regex.Pattern.compile(
             "(?<![0-9:])(?:\\+34[\\s-]*)?([0-9][0-9\\s-]{5,16}[0-9])(?![0-9:])");
 
     /**
-     * Converts any 6..13 digit phone number (e.g. "600 000 001") into natural Spanish blocks of three
-     * ("seis cero cero, cero cero cero, cero cero uno") so TTS never says "seiscientos millones...".
+     * Converts any 6..13 digit phone number (e.g. "600 000 001") into natural Catalan blocks of three
+     * ("sis zero zero, zero zero zero, zero zero u") so TTS never says "seiscientos millones...".
      */
     public static String humanizePhoneNumbersForSpeech(String text) {
         if (text == null || text.isEmpty()) return "";
@@ -145,7 +159,7 @@ public final class VoiceSpeaker {
                 StringBuilder words = new StringBuilder();
                 for (int i = 0; i < digits.length(); i++) {
                     int d = digits.charAt(i) - '0';
-                    words.append(SPANISH_DIGITS[d]);
+                    words.append(CATALAN_DIGITS[d]);
                     if (i < digits.length() - 1) {
                         words.append(((i + 1) % 3 == 0) ? ", " : " ");
                     }

@@ -26,7 +26,7 @@ import java.util.Locale;
  * turns the left side into a key («VOLVER A LA» / «LLAMADA»...), and the right block never moves.
  */
 public final class TitleBar extends LinearLayout {
-    private static final Locale SPANISH = new Locale("es", "ES");
+    private static final Locale CATALAN = new Locale("ca", "ES");
     private static final int RIGHT_BLOCK_DP = 140;
     private static final int RULE_DP = 2;
 
@@ -176,7 +176,7 @@ public final class TitleBar extends LinearLayout {
         Context c = getContext();
         Calendar now = Calendar.getInstance();
         String pattern = DateFormat.is24HourFormat(c) ? "HH:mm" : "h:mm";
-        time.setText(new SimpleDateFormat(pattern, SPANISH).format(now.getTime()));
+        time.setText(new SimpleDateFormat(pattern, CATALAN).format(now.getTime()));
 
         Intent status = battery != null ? battery : StatusCenter.stickyBattery(c);
         int pct = StatusCenter.batteryPercent(status);
@@ -277,7 +277,7 @@ public final class TitleBar extends LinearLayout {
 
     private String spokenWhereAndWhen() {
         String t = titleText == null ? "" : titleText.toString().trim();
-        String place = t.isEmpty() ? t : t.substring(0, 1).toUpperCase(SPANISH) + t.substring(1).toLowerCase(SPANISH);
+        String place = t.isEmpty() ? t : t.substring(0, 1).toUpperCase(CATALAN) + t.substring(1).toLowerCase(CATALAN);
         return getContext().getString(R.string.kit_you_are_in, place, SpokenTime.timeSentence(Calendar.getInstance()));
     }
 

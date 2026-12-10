@@ -9,7 +9,7 @@ Contesta siempre a la persona **en su idioma** y con palabras sencillas: puede q
 - Vas a compilar AbueloOS en este ordenador y a instalarlo en **un** móvil Android conectado por USB,
   que la persona ha reseteado de fábrica y preparado ella misma.
 - AbueloOS se convierte en el propietario del dispositivo (Device Owner): pantalla de inicio,
-  teléfono y quiosco. Para quitarlo después se libera desde su pantalla FAMILIA (ver «Cómo deshacerlo»);
+  teléfono y quiosco. Para quitarlo después se libera desde su pantalla FAMÍLIA (ver «Cómo deshacerlo»);
   si eso no funciona, queda resetear el móvil de fábrica.
 - Sé honesto con los tiempos: no prometas «unos minutos». La primera vez hay que descargar
   herramientas grandes y preparar el móvil a mano; depende del ordenador, de la conexión y del móvil.
@@ -158,7 +158,7 @@ Cuéntale a la persona lo que hace y **no lo ejecutes hasta que te diga que sí*
 - si `.env` ya tiene los datos de la nube, conecta el móvil a ella.
 
 Recuérdale que quita la pantalla de bloqueo y que, para quitar AbueloOS después, hay que liberarlo desde
-su pantalla FAMILIA o resetear el móvil.
+su pantalla FAMÍLIA o resetear el móvil.
 
 ## Paso 6. Comprobar que ha funcionado
 
@@ -168,7 +168,7 @@ adb -s SERIAL shell dumpsys device_policy | grep -A3 "Device Owner"
 
 Tiene que salir una línea `admin=ComponentInfo{org.abueloos.os/…}` debajo de `Device Owner`. Si no sale,
 no ha funcionado: no lo des por bueno. Pídele a la persona que mire el móvil: tiene que verse la pantalla
-de inicio de AbueloOS, con botones grandes. La pantalla FAMILIA se abre manteniendo pulsada 4 segundos la
+de inicio de AbueloOS, con botones grandes. La pantalla FAMÍLIA se abre manteniendo pulsada 4 segundos la
 parte derecha de la franja de la hora.
 
 ## Paso 7. Opcional
@@ -188,13 +188,13 @@ parte derecha de la franja de la hora.
   `bash scripts/connect_cloud.sh` con el móvil conectado (otra vez con `ANDROID_SERIAL`). La clave `anon`
   es como una contraseña de la familia: no la imprimas ni la pegues en ningún sitio público.
 - **Control a distancia** (necesita la nube del punto anterior, con la misma URL y clave en la app de la
-  familia): en el móvil, pantalla FAMILIA › «Vincular la app de la familia» enseña un código; la persona lo
+  familia): en el móvil, pantalla FAMÍLIA › «Vincular l'app de la família» enseña un código; la persona lo
   escribe en la app de la familia. Detalles: `docs/REMOTE_ORDERS.md`.
 
 ## Cómo deshacerlo
 
-Sin borrar el móvil: en la pantalla FAMILIA (si la familia puso un número secreto, hay que escribirlo antes),
-la persona toca «Quitar la protección (liberar Device Owner)», escribe LIBERAR y toca «Quitar la protección». Eso quita las restricciones y deja de ser el propietario del dispositivo; después puede
+Sin borrar el móvil: en la pantalla FAMÍLIA (si la familia puso un número secreto, hay que escribirlo antes),
+la persona toca «Treure la protecció (alliberar Device Owner)», escribe ALLIBERAR y toca «Treure la protecció». Eso quita las restricciones y deja de ser el propietario del dispositivo; después puede
 desinstalar AbueloOS como cualquier app (Ajustes › Aplicaciones) y volver a poner su bloqueo de pantalla.
 Explícaselo, pero no lo hagas tú.
 
@@ -228,10 +228,10 @@ Always answer the human in their own language.
    `admin=ComponentInfo{org.abueloos.os/…}` and the home screen shows.
 7. Optional: the family app (Android or iPhone) and the Supabase cloud, as in `README.md`.
 8. Before the human hands the phone over, tell them the README's «Antes de dárselo» steps: connect the Wi-Fi
-   and remove the SIM PIN in Android Settings (FAMILIA screen › «Abrir Ajustes de Android (wifi, cuentas)»), then
+   and remove the SIM PIN in Android Settings (FAMÍLIA screen › «Obrir la configuració d'Android (wifi, comptes)»), then
    protect the phone again. These steps are the human's; you do not run them.
 
 No promise of minutes: the full kiosk needs a phone with no Google account. To undo it, the human taps
-«Quitar la protección (liberar Device Owner)» on the FAMILIA screen, types LIBERAR, confirms with
-«Quitar la protección» and then uninstalls the app; if that fails, a factory reset
+«Treure la protecció (alliberar Device Owner)» on the FAMÍLIA screen, types ALLIBERAR, confirms with
+«Treure la protecció» and then uninstalls the app; if that fails, a factory reset
 from recovery mode (the human does it).

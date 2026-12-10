@@ -241,8 +241,8 @@ Sigue [Compilar](#compilar) y [Preparar el móvil](#preparar-el-móvil): son los
 
 ### Antes de dárselo
 
-1. Abre la pantalla FAMILIA (mantén pulsada 4 segundos la parte derecha de la franja de la hora; si la familia puso
-   un número secreto, escríbelo) y toca «Abrir Ajustes de Android (wifi, cuentas)». Se abre el modo técnico, que dura
+1. Abre la pantalla FAMÍLIA (mantén pulsada 4 segundos la parte derecha de la franja de la hora; si la familia puso
+   un número secreto, escríbelo) y toca «Obrir la configuració d'Android (wifi, comptes)». Se abre el modo técnico, que dura
    15 minutos.
 2. **Conecta el wifi** de su casa.
 3. **Quita el PIN de la tarjeta SIM**, en esos mismos Ajustes. Si no, cada vez que el móvil se reinicie la SIM se
@@ -250,7 +250,7 @@ Sigue [Compilar](#compilar) y [Preparar el móvil](#preparar-el-móvil): son los
    llamar a emergencias. El nombre del ajuste cambia según la marca: busca «SIM» en Ajustes.
 4. Al acabar, pulsa el botón de inicio del móvil para volver a AbueloOS y toca el recuadro «TU FAMILIA ESTÁ CON EL
    MÓVIL» («TOCA AQUÍ AL ACABAR»): sale «LISTO» y el móvil vuelve a estar protegido. Si no ves ese recuadro, abre otra
-   vez la pantalla FAMILIA y sal de ella con su botón «VOLVER AL INICIO»: así también se protege. Si se te olvida, el
+   vez la pantalla FAMÍLIA y sal de ella con su botón «TORNAR A L'INICI»: así también se protege. Si se te olvida, el
    modo técnico se acaba a los 15 minutos y el móvil vuelve a protegerse la próxima vez que salga la pantalla de inicio
    de AbueloOS, así que no lo dejes en los Ajustes de Android.
 
@@ -258,9 +258,9 @@ Estos pasos no los hemos probado.
 
 ### Cómo deshacerlo
 
-- **Sin borrar el móvil:** abre la pantalla FAMILIA (mantén pulsada 4 segundos la parte derecha de la franja de la hora;
-  si la familia puso un número secreto, escríbelo), toca «Quitar la protección (liberar Device Owner)», escribe LIBERAR
-  y toca «Quitar la protección». Al liberarlo, AbueloOS vuelve a mostrar las apps
+- **Sin borrar el móvil:** abre la pantalla FAMÍLIA (mantén pulsada 4 segundos la parte derecha de la franja de la hora;
+  si la familia puso un número secreto, escríbelo), toca «Treure la protecció (alliberar Device Owner)», escribe ALLIBERAR
+  y toca «Treure la protecció». Al liberarlo, AbueloOS vuelve a mostrar las apps
   que había ocultado (esto aún no lo hemos probado en un móvil). Después puedes desinstalar AbueloOS como
   cualquier app y volver a poner el bloqueo de pantalla.
 - **Si eso no funciona:** restablece el móvil de fábrica desde el **modo de recuperación (*recovery*)**, porque
@@ -359,8 +359,8 @@ AbueloOS bloquea el reseteo desde Ajustes. Para quitarlo, ver [Cómo deshacerlo]
    Si `.env` ya existe, no lo sustituyas: guarda la contraseña de tu clave de firma.
 3. Con el móvil por USB: `bash scripts/connect_cloud.sh`.
 4. En la app de la familia (iPhone o Android), pulsa la nube de arriba a la derecha y pega la misma URL y clave.
-5. Para el control a distancia, vincula la app con su móvil: en su móvil, abre la pantalla FAMILIA (mantén pulsada
-   4 segundos la parte derecha de la franja de la hora) y toca «Vincular la app de la familia». Sale un código:
+5. Para el control a distancia, vincula la app con su móvil: en su móvil, abre la pantalla FAMÍLIA (mantén pulsada
+   4 segundos la parte derecha de la franja de la hora) y toca «Vincular l'app de la família». Sale un código:
    escríbelo en la app de la familia, en «Apps de su móvil», y pulsa «Vincular».
    Cómo funciona: [docs/REMOTE_ORDERS.md](docs/REMOTE_ORDERS.md).
 
@@ -381,11 +381,12 @@ contando qué móviles usáis y qué ves en pantalla (sin pegar la clave, correo
   ese servicio sabe qué zona del mapa estás mirando. «Abrir en Mapas» le pasa su posición a la app de mapas de tu móvil.
 - La posición solo se envía si el móvil tiene permiso de ubicación; se renueva cada 10 minutos.
 - PREGUNTAR solo escucha después de pulsar TOCA Y HABLA, con el reconocedor de voz de Android: usa el modelo del
-  propio móvil si tiene instalado el paquete de español y, si no, el reconocedor en línea de Google.
+  propio móvil si tiene instalado el paquete de catalán y, si no, el reconocedor en línea de Google.
+  Habla en catalán con la voz catalana de Google (Ajustes › Salida de texto a voz; si el móvil no la tiene, usa la española).
   AbueloOS no graba ni guarda el audio.
 - El tiempo envía la posición aproximada (la última conocida o la de casa) a MET Norway (api.met.no);
-  el crédito CC BY se muestra en la pantalla FAMILIA.
-- Las noticias descargan los titulares de los RSS de El Mundo, ABC y Europa Press.
+  el crédito CC BY se muestra en la pantalla FAMÍLIA.
+- Las noticias descargan los titulares de los RSS de VilaWeb, Nació Digital y l'Ara.
 - «¿Dónde estoy?» usa el Geocoder de Android (en la mayoría de móviles lo resuelve Google, que recibe su posición).
 - Si reconoce una frase sobre una caída, encontrarse mal, haberse perdido o una estafa, solo se envía el tipo de aviso,
   y la base de datos de la familia guarda una frase fija, nunca sus palabras.

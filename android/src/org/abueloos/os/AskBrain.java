@@ -90,19 +90,19 @@ final class AskBrain {
                 return where(c, people);
             case CALL:
                 AbueloStore.ContactItem who = people.get(m.contactIndex);
-                return new Answer("Llamo a " + who.name + ". Si no quieres, toca el botón rojo.", Action.CALL,
+                return new Answer("Truco a " + who.name + ". Si no vols, toca el botó vermell.", Action.CALL,
                         single(who));
             case CALL_WHO:
-                if (people.isEmpty()) return Answer.say("Todavía no tengo números de tu familia. Pídeselo a ellos.");
-                return new Answer("¿A quién llamo? Toca su nombre.", Action.PICK_CONTACT, firstTwo(people));
+                if (people.isEmpty()) return Answer.say("Encara no tinc números de la teva família. Demana-los-hi a ells.");
+                return new Answer("A qui truco? Toca el seu nom.", Action.PICK_CONTACT, firstTwo(people));
             case TORCH_ON:
                 return AskDevice.setTorch(c, true)
-                        ? new Answer("Linterna encendida. Para apagarla, toca «Apagar la luz».", Action.TORCH_ON,
+                        ? new Answer("Llanterna encesa. Per apagar-la, toca «Apagar el llum».", Action.TORCH_ON,
                                 new ArrayList<>())
-                        : Answer.say("Este móvil no me deja encender la linterna ahora.");
+                        : Answer.say("Aquest mòbil no em deixa encendre la llanterna ara.");
             case TORCH_OFF:
                 AskDevice.setTorch(c, false);
-                return new Answer("Linterna apagada.", Action.TORCH_OFF, new ArrayList<>());
+                return new Answer("Llanterna apagada.", Action.TORCH_OFF, new ArrayList<>());
             case REPEAT:
                 return new Answer("", Action.REPEAT, new ArrayList<>());
             case MEDS:
@@ -125,15 +125,15 @@ final class AskBrain {
             case BATTERY:
                 return Answer.say(battery(c));
             case RADIO:
-                return new Answer("Te pongo la radio. Toca la emisora que quieras.", Action.OPEN_RADIO,
+                return new Answer("Et poso la ràdio. Toca l'emissora que vulguis.", Action.OPEN_RADIO,
                         new ArrayList<>());
             case CAPABILITIES:
                 return Answer.say(AskSayings.capabilities(name));
             case THANKS:
-                return Answer.say("De nada" + (name.isEmpty() ? "" : ", " + name) + ". Aquí estoy para lo que quieras.");
+                return Answer.say("De res" + (name.isEmpty() ? "" : ", " + name) + ". Sóc aquí per al que vulguis.");
             case GREETING:
                 return Answer.say(AskSayings.greeting(now.getHour()) + (name.isEmpty() ? "" : ", " + name)
-                        + ". ¿Qué quieres saber? Si quieres, dime «buenos días» y te cuento cómo viene el día.");
+                        + ". Què vols saber? Si vols, digues-me «bon dia» i t'explico com es presenta el dia.");
             default:
                 return Answer.say(AskSayings.fallback());
         }
@@ -146,21 +146,21 @@ final class AskBrain {
         if (named >= 0) buttons.add(people.get(named));
         else if (!people.isEmpty()) buttons.add(people.get(0));
         String first = buttons.isEmpty() ? "" : "a " + buttons.get(0).name + " o ";
-        return new Answer("No te preocupes, estoy contigo. Toca un botón para llamar " + first + "al 112.",
+        return new Answer("No pateixis, sóc amb tu. Toca un botó per trucar " + first + "al 112.",
                 Action.HELP_BUTTONS, buttons);
     }
 
     private static Answer where(Context c, List<AbueloStore.ContactItem> people) {
         String place = AskLocation.describe(c, AskLocation.recent(c));
-        String text = place != null ? place : "Ahora no sé decirte la calle, pero tu familia puede ver en su mapa dónde estás.";
-        if (!people.isEmpty()) text += " Si quieres, toca el botón y llamo a " + people.get(0).name + ".";
+        String text = place != null ? place : "Ara no et sé dir el carrer, però la teva família pot veure al seu mapa on ets.";
+        if (!people.isEmpty()) text += " Si vols, toca el botó i truco a " + people.get(0).name + ".";
         return new Answer(text, Action.WHERE_BUTTONS, firstTwo(people));
     }
 
     static Answer weatherAnswer(Context c, boolean tomorrow) {
         AskLocation.Spot s = AskLocation.best(c);
         if (s == null) {
-            return Answer.say("No sé dónde estás y no puedo mirar el tiempo. Pide a tu familia que active la ubicación.");
+            return Answer.say("No sé on ets i no puc mirar el temps. Demana a la teva família que activi la ubicació.");
         }
         AskForecast.Day day = AskWeather.day(s.lat, s.lon, tomorrow);
         return Answer.weather(AskForecast.spoken(day, tomorrow, ""), day, tomorrow);
@@ -168,9 +168,9 @@ final class AskBrain {
 
     private static String battery(Context c) {
         int pct = AbueloCoreService.currentBatteryPercent(c);
-        if (AbueloCoreService.isCharging(c)) return "Tienes el " + pct + " por ciento de batería y se está cargando.";
-        if (pct >= 0 && pct <= StatusCenter.BATTERY_LOW) return "Te queda poca batería, el " + pct + " por ciento. Ponlo a cargar cuando puedas.";
-        return "Te queda el " + pct + " por ciento de batería. Está bien.";
+        if (AbueloCoreService.isCharging(c)) return "Tens el " + pct + " per cent de bateria i s'està carregant.";
+        if (pct >= 0 && pct <= StatusCenter.BATTERY_LOW) return "Et queda poca bateria, el " + pct + " per cent. Posa'l a carregar quan puguis.";
+        return "Et queda el " + pct + " per cent de bateria. Està bé.";
     }
 
     /** Greeting, day and holiday, weather in one line, today's medicines, pending notices, offer of news. */
@@ -187,7 +187,7 @@ final class AskBrain {
         if (!pills.isEmpty()) sb.append(AskSayings.pills(pills, now)).append(' ');
         String n = AskSayings.noticesShort(notices(c));
         if (!n.isEmpty()) sb.append(n).append(' ');
-        return sb.append("Si quieres las noticias, dime «noticias».").toString();
+        return sb.append("Si vols les notícies, digues «notícies».").toString();
     }
 
     static List<AskSayings.Pill> todaysPills(Context c, LocalDate today) {

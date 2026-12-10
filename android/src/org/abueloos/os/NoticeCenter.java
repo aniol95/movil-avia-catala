@@ -67,10 +67,13 @@ public final class NoticeCenter {
     private static final int MIN_SMS_NUMBER_DIGITS = 6;
     /**
      * Stored as senderName when there is no number or sender, for readers of the raw field (the old
-     * home banner, the assistant). The screens use senderLabel, which turns them into «NÚMERO OCULTO».
+     * home banner, the assistant). The screens use senderLabel, which turns them into «NÚMERO OCULT».
+     * The LEGACY_ names are what the Spanish version stored, still in notices saved before the update.
      */
-    static final String HIDDEN_NAME = "Número oculto";
-    static final String NO_SENDER_NAME = "Aviso";
+    static final String HIDDEN_NAME = "Número ocult";
+    static final String NO_SENDER_NAME = "Avís";
+    private static final String LEGACY_HIDDEN_NAME = "Número oculto";
+    private static final String LEGACY_NO_SENDER_NAME = "Aviso";
 
     public static final String ACTION_NOTICES_CHANGED = "org.abueloos.os.NOTICES_CHANGED";
 
@@ -151,7 +154,7 @@ public final class NoticeCenter {
         }
 
         public String timeHm() {
-            return new SimpleDateFormat("HH:mm", new Locale("es", "ES")).format(new Date(timestampMs));
+            return new SimpleDateFormat("HH:mm", new Locale("ca", "ES")).format(new Date(timestampMs));
         }
 
         NoticeItem withSeen(long seenAt) {
@@ -249,7 +252,8 @@ public final class NoticeCenter {
         String stored = item.senderName.trim();
         if (item.known && !stored.isEmpty()) return titleCase(stored);
         if (item.isCallable()) return PhoneFormat.display(item.phone);
-        if (stored.isEmpty() || stored.equals(HIDDEN_NAME) || stored.equals(NO_SENDER_NAME)) return "";
+        if (stored.isEmpty() || stored.equals(HIDDEN_NAME) || stored.equals(NO_SENDER_NAME)
+                || stored.equals(LEGACY_HIDDEN_NAME) || stored.equals(LEGACY_NO_SENDER_NAME)) return "";
         return stored;
     }
 
@@ -660,13 +664,13 @@ public final class NoticeCenter {
 
     static String shortFamilyName(String full) {
         if (full == null) return "";
-        return full.trim().replaceFirst("(?i)^(hija|hijo|nieto|nieta|abuelo|abuela|tío|tía)\\s+", "");
+        return full.trim().replaceFirst("(?i)^(filla|fill|neta|net|avi|àvia|oncle|tieta|tia|hija|hijo|nieto|nieta|abuelo|abuela|tío|tía)\\s+", "");
     }
 
     /** «PACO» or «paco» → «Paco» (people's names are shown in Title case). */
     static String titleCase(String s) {
         if (s == null) return "";
-        Locale es = new Locale("es", "ES");
+        Locale es = new Locale("ca", "ES");
         StringBuilder out = new StringBuilder(s.length());
         boolean start = true;
         for (int i = 0; i < s.length(); i++) {

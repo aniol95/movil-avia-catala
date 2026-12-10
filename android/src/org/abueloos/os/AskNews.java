@@ -5,7 +5,9 @@ import android.util.Log;
 import java.util.List;
 
 /**
- * PREGUNTAR: three headlines from free Spanish RSS feeds (titles only, no links), kept 30
+ * PREGUNTAR: three headlines from free Catalan RSS feeds (VilaWeb, Nació Digital and Ara, checked
+ * 2026-12-10: 188 KB, 162 KB and 282 KB, all with fresh pubDates; 3Cat has no public RSS any more).
+ * Before the Catalan version it read three headlines from free Spanish RSS feeds (titles only, no links), kept 30
  * minutes. Feeds checked on 2026-12-08: El Mundo (53 KB) and ABC (150 KB) portadas first, Europa
  * Press (11 KB) last because its certificate chains to Sectigo's new R46 root and the Android 14
  * emulator failed its TLS handshake (SSLHandshakeException). RTVE's temas_noticias.xml answers but is
@@ -18,9 +20,9 @@ final class AskNews {
     private static final int MAX_BYTES = 400 * 1024;
     private static final long MAX_FEED_AGE_MS = 2 * 24 * 3_600_000L;
     private static final String[][] FEEDS = {
-            {"El Mundo", "https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml"},
-            {"ABC", "https://www.abc.es/rss/2.0/portada/"},
-            {"Europa Press", "https://www.europapress.es/rss/rss.aspx"},
+            {"VilaWeb", "https://www.vilaweb.cat/feed/"},
+            {"Nació Digital", "https://www.naciodigital.cat/rss"},
+            {"l'Ara", "https://www.ara.cat/rss/"},
     };
 
     private static String cachedSpoken;

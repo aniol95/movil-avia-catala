@@ -32,10 +32,10 @@ final class AskScreen {
     }
 
     /** The questions behind the four keys (what the recognizer would have heard). */
-    static final String Q_WEATHER = "qué tiempo hace";
-    static final String Q_NEWS = "noticias";
-    static final String Q_DAY = "qué día es hoy";
-    static final String Q_HELP = "qué puedo pedirte";
+    static final String Q_WEATHER = "quin temps fa";
+    static final String Q_NEWS = "notícies";
+    static final String Q_DAY = "quin dia és avui";
+    static final String Q_HELP = "què et puc demanar";
 
     private static final int WEATHER_ICON_DP = 64;
     /** 72 sp on regular screens; 48 sp at compact, where 72 sp would leave the text one line. */
@@ -282,13 +282,13 @@ final class AskScreen {
     static int weatherIconRes(AskForecast.Day d) {
         String sky = (d.nowSky != null && !d.nowSky.isEmpty() ? d.nowSky : d.sky);
         sky = sky == null ? "" : sky;
-        if (d.storm || sky.contains("tormenta")) return R.drawable.ic_thunderstorm;
-        if (d.snow || sky.contains("nieve")) return R.drawable.ic_ac_unit;
-        if (sky.contains("lluvia") || sky.contains("chubasco")) return R.drawable.ic_rainy;
-        if (sky.contains("niebla")) return R.drawable.ic_foggy;
-        if (sky.equals("nublado")) return R.drawable.ic_cloud;
-        if (sky.contains("nubes") || sky.equals("casi despejado")) return R.drawable.ic_partly_cloudy_day;
-        if (sky.equals("despejado")) return R.drawable.ic_sunny;
+        if (d.storm || sky.contains("tempesta")) return R.drawable.ic_thunderstorm;
+        if (d.snow || sky.contains("neu")) return R.drawable.ic_ac_unit;
+        if (sky.contains("pluja") || sky.contains("ruixat")) return R.drawable.ic_rainy;
+        if (sky.contains("boira")) return R.drawable.ic_foggy;
+        if (sky.equals("ennuvolat")) return R.drawable.ic_cloud;
+        if (sky.contains("núvols") || sky.equals("gairebé serè")) return R.drawable.ic_partly_cloudy_day;
+        if (sky.equals("serè")) return R.drawable.ic_sunny;
         return d.rains() ? R.drawable.ic_rainy : R.drawable.ic_partly_cloudy_day;
     }
 
@@ -343,7 +343,7 @@ final class AskScreen {
 
     /** A green «LLAMAR A PACO» key for an offer row (the name falls back to «LLAMAR» if too long). */
     Key callKey(AbueloStore.ContactItem who, Runnable onPress) {
-        String name = NoticeCenter.titleCase(who.name).toUpperCase(new Locale("es", "ES"));
+        String name = NoticeCenter.titleCase(who.name).toUpperCase(new Locale("ca", "ES"));
         Key k = Ui.key(a, Key.Kind.GO, Key.Size.SECONDARY_2LINE, R.drawable.ic_call,
                 a.getString(R.string.ask_call_to, name), null, onPress);
         k.setFallbackLabel(a.getString(R.string.ask_call_verb));

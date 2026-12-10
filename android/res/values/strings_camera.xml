@@ -1,44 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fotos, Cámara and Lupa (es-ES). Names start with photos_, camera_ or lupa_. -->
+<!-- Fotos, Càmera and Lupa (ca-ES). Names start with photos_, camera_ or lupa_. -->
 <resources>
     <!-- Fotos -->
     <string name="photos_title">FOTOS</string>
-    <string name="photos_charging">CARGANDO</string>
-    <string name="photos_from_family">Te la mandó tu familia</string>
-    <string name="photos_own">Foto que hiciste tú</string>
-    <!-- «martes 8 · foto 3 de 12» -->
+    <string name="photos_charging">CARREGANT</string>
+    <string name="photos_from_family">Te la va enviar la teva família</string>
+    <string name="photos_own">Foto que vas fer tu</string>
+    <!-- «dimarts 8 · foto 3 de 12» -->
     <string name="photos_when_count">%1$s · foto %2$d de %3$d</string>
-    <string name="photos_empty_title">TODAVÍA NO HAY FOTOS</string>
-    <string name="photos_empty_sentence">Tu familia te las mandará aquí.</string>
-    <string name="photos_slideshow_spoken">Se está cargando. Te enseño las fotos de la familia.</string>
-    <string name="photos_no_more_spoken">No hay más fotos.</string>
+    <string name="photos_empty_title">ENCARA NO HI HA FOTOS</string>
+    <string name="photos_empty_sentence">La teva família te les enviarà aquí.</string>
+    <string name="photos_slideshow_spoken">S\'està carregant. T\'ensenyo les fotos de la família.</string>
+    <string name="photos_no_more_spoken">No hi ha més fotos.</string>
 
-    <!-- Cámara -->
-    <string name="camera_title">CÁMARA</string>
-    <string name="camera_shoot">HACER FOTO</string>
-    <string name="camera_saved">FOTO GUARDADA</string>
-    <string name="camera_saved_spoken">Foto guardada. La tienes en Fotos.</string>
-    <string name="camera_blank_title">NO SE VE NADA</string>
-    <string name="camera_blank_sentence">Quita el dedo de la cámara y prueba otra vez.</string>
-    <string name="camera_blank_spoken">No se ve nada. Quita el dedo de la cámara y prueba otra vez.</string>
-    <string name="camera_save_failed_title">NO SE HA PODIDO GUARDAR</string>
-    <string name="camera_save_failed_sentence">Avisa a tu familia.</string>
-    <string name="camera_no_camera_title">LA CÁMARA NO RESPONDE</string>
-    <string name="camera_no_camera_sentence">Vuelve al inicio y prueba otra vez.</string>
+    <!-- Càmera -->
+    <string name="camera_title">CÀMERA</string>
+    <string name="camera_shoot">FER FOTO</string>
+    <string name="camera_saved">FOTO DESADA</string>
+    <string name="camera_saved_spoken">Foto desada. La tens a Fotos.</string>
+    <string name="camera_blank_title">NO ES VEU RES</string>
+    <string name="camera_blank_sentence">Treu el dit de la càmera i torna-ho a provar.</string>
+    <string name="camera_blank_spoken">No es veu res. Treu el dit de la càmera i torna-ho a provar.</string>
+    <string name="camera_save_failed_title">NO S\'HA POGUT DESAR</string>
+    <string name="camera_save_failed_sentence">Avisa la teva família.</string>
+    <string name="camera_no_camera_title">LA CÀMERA NO RESPON</string>
+    <string name="camera_no_camera_sentence">Torna a l\'inici i torna-ho a provar.</string>
 
     <!-- Lupa -->
     <string name="lupa_title">LUPA</string>
-    <string name="lupa_more">MÁS</string>
-    <string name="lupa_smaller">PEQUEÑO</string>
-    <string name="lupa_bigger">GRANDE</string>
+    <string name="lupa_more">MÉS</string>
+    <string name="lupa_smaller">PETIT</string>
+    <string name="lupa_bigger">GRAN</string>
     <string name="lupa_still">QUIETA</string>
     <string name="lupa_live">SEGUIR</string>
-    <string name="lupa_still_chip">IMAGEN QUIETA</string>
+    <string name="lupa_still_chip">IMATGE QUIETA</string>
     <!-- «×3» -->
     <string name="lupa_zoom_chip">×%1$d</string>
-    <string name="lupa_zoom_described">Aumento por %1$d</string>
-    <string name="lupa_read">LEER EN VOZ ALTA</string>
-    <string name="lupa_open_spoken">Acerca el móvil a la letra. Toca Quieta para que no se mueva.</string>
-    <string name="lupa_biggest_spoken">Ya está lo más grande posible.</string>
-    <string name="lupa_smallest_spoken">Ya está lo más pequeño posible.</string>
+    <string name="lupa_zoom_described">Augment per %1$d</string>
+    <string name="lupa_read">LLEGIR EN VEU ALTA</string>
+    <string name="lupa_open_spoken">Acosta el mòbil a la lletra. Toca Quieta perquè no es mogui.</string>
+    <string name="lupa_biggest_spoken">Ja està tan gran com es pot.</string>
+    <string name="lupa_smallest_spoken">Ja està tan petit com es pot.</string>
 </resources>

@@ -6,20 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * PREGUNTAR: the sentences it says, in plain Spanish for someone of 85. Pure Java (no Android)
+ * PREGUNTAR: the sentences it says, in plain Catalan for someone of 85. Pure Java (no Android)
  * and with the clock passed in, so every sentence is unit-tested on the JVM.
  */
 final class AskSayings {
-    private static final String[] HOURS = {"doce", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete",
-            "ocho", "nueve", "diez", "once", "doce"};
-    private static final String[] NUMBERS = {"cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete",
-            "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete",
-            "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro",
-            "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"};
-    private static final String[] MONTHS = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
-            "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
-    private static final String[] WEEKDAYS = {"lunes", "martes", "miércoles", "jueves", "viernes", "sábado",
-            "domingo"};
+    /** Months with the preposition they take after the day: «8 de desembre», «3 d'abril». */
+    private static final String[] MONTHS_OF = {"de gener", "de febrer", "de març", "d'abril", "de maig",
+            "de juny", "de juliol", "d'agost", "de setembre", "d'octubre", "de novembre", "de desembre"};
+    private static final String[] WEEKDAYS = {"dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte",
+            "diumenge"};
 
     /** A medicine reminder for today: its time, what it is and whether she already said she took it. */
     static final class Pill {
@@ -48,7 +43,7 @@ final class AskSayings {
 
         Notice(boolean call, String who, String timeHm, int count, String body) {
             this.call = call;
-            this.who = who == null || who.trim().isEmpty() ? "un número desconocido" : who.trim();
+            this.who = who == null || who.trim().isEmpty() ? "un número desconegut" : who.trim();
             this.timeHm = timeHm == null ? "" : timeHm;
             this.count = Math.max(1, count);
             this.body = body == null ? "" : body.trim();
@@ -59,46 +54,24 @@ final class AskSayings {
 
     // ---- Time and date ----
 
-    /** "Son las cinco y cuarto de la tarde.", "Es la una menos diez de la tarde.", "Son las doce de la noche." */
+    /** "Són les cinc en punt de la tarda.", "És un quart de sis de la tarda.", "Són les dotze de la nit." */
     static String spokenTime(int hour24, int minute) {
-        int shown = minute > 30 ? (hour24 + 1) % 24 : hour24;
-        int h12 = shown % 12 == 0 ? 12 : shown % 12;
-        StringBuilder sb = new StringBuilder(h12 == 1 ? "Es la una" : "Son las " + HOURS[h12]);
-        if (minute == 0) {
-            sb.append(shown == 0 || shown == 12 ? "" : " en punto");
-        } else if (minute == 15) {
-            sb.append(" y cuarto");
-        } else if (minute == 30) {
-            sb.append(" y media");
-        } else if (minute == 45) {
-            sb.append(" menos cuarto");
-        } else if (minute < 30) {
-            sb.append(" y ").append(NUMBERS[minute]);
-        } else {
-            sb.append(" menos ").append(NUMBERS[60 - minute]);
-        }
-        return sb.append(' ').append(partOfDay(shown)).append('.').toString();
+        StringBuilder sb = new StringBuilder(SpokenTime.sentence(SpokenTime.clock(hour24, minute)));
+        if (minute == 0 && hour24 != 0 && hour24 != 12) sb.append(" en punt");
+        return sb.append(' ').append(SpokenTime.partOfDayForSpeech(hour24)).append('.').toString();
     }
 
-    private static String partOfDay(int hour24) {
-        if (hour24 == 0 || hour24 >= 21) return "de la noche";
-        if (hour24 <= 5) return "de la madrugada";
-        if (hour24 <= 11) return "de la mañana";
-        if (hour24 == 12) return "del mediodía";
-        return "de la tarde";
-    }
-
-    /** "Hoy es martes, 8 de diciembre de 2026." plus the holiday of today or tomorrow, if any. */
+    /** "Avui és dimarts, 8 de desembre de 2026." plus the holiday of today or tomorrow, if any. */
     static String spokenDate(LocalDate today) {
-        StringBuilder sb = new StringBuilder("Hoy es ").append(dayName(today)).append(", ")
-                .append(today.getDayOfMonth()).append(" de ").append(MONTHS[today.getMonthValue() - 1])
+        StringBuilder sb = new StringBuilder("Avui és ").append(dayName(today)).append(", ")
+                .append(today.getDayOfMonth()).append(' ').append(MONTHS_OF[today.getMonthValue() - 1])
                 .append(" de ").append(today.getYear()).append('.');
         String h = holiday(today);
         if (h != null) {
-            sb.append(" Es fiesta en toda España: ").append(h).append('.');
+            sb.append(" Avui és festa: ").append(h).append('.');
         } else {
             String t = holiday(today.plusDays(1));
-            if (t != null) sb.append(" Mañana es fiesta: ").append(t).append('.');
+            if (t != null) sb.append(" Demà és festa: ").append(t).append('.');
         }
         return sb.toString();
     }
@@ -107,29 +80,34 @@ final class AskSayings {
         return WEEKDAYS[d.getDayOfWeek().getValue() - 1];
     }
 
-    /** "Buenos días" until 13:59, "Buenas tardes" until 20:59, then "Buenas noches". */
+    /** "Bon dia" until 13:59, "Bona tarda" until 20:59, then "Bona nit". */
     static String greeting(int hour24) {
-        if (hour24 >= 6 && hour24 < 14) return "Buenos días";
-        if (hour24 >= 14 && hour24 < 21) return "Buenas tardes";
-        return "Buenas noches";
+        if (hour24 >= 6 && hour24 < 14) return "Bon dia";
+        if (hour24 >= 14 && hour24 < 21) return "Bona tarda";
+        return "Bona nit";
     }
 
-    // ---- National holidays (the same every year in all of Spain; Good Friday moves) ----
+    // ---- Holidays in Catalonia (the fixed ones, plus Good Friday and Easter Monday) ----
 
-    /** Name of the national holiday on that day, or null. Regional and local holidays are not included. */
+    /** Name of the holiday on that day, or null. Local holidays (the town's festa major) are not included. */
     static String holiday(LocalDate d) {
         int m = d.getMonthValue();
         int day = d.getDayOfMonth();
-        if (m == 1 && day == 1) return "Año Nuevo";
-        if (m == 1 && day == 6) return "el día de Reyes";
-        if (m == 5 && day == 1) return "el día del Trabajo";
-        if (m == 8 && day == 15) return "la Asunción de la Virgen";
-        if (m == 10 && day == 12) return "el día de la Hispanidad";
-        if (m == 11 && day == 1) return "Todos los Santos";
-        if (m == 12 && day == 6) return "el día de la Constitución";
-        if (m == 12 && day == 8) return "la Inmaculada Concepción";
-        if (m == 12 && day == 25) return "Navidad";
-        if (d.equals(easterSunday(d.getYear()).minusDays(2))) return "Viernes Santo";
+        if (m == 1 && day == 1) return "Cap d'Any";
+        if (m == 1 && day == 6) return "el dia de Reis";
+        if (m == 5 && day == 1) return "el dia del Treball";
+        if (m == 6 && day == 24) return "Sant Joan";
+        if (m == 8 && day == 15) return "l'Assumpció";
+        if (m == 9 && day == 11) return "la Diada";
+        if (m == 10 && day == 12) return "el Pilar";
+        if (m == 11 && day == 1) return "Tots Sants";
+        if (m == 12 && day == 6) return "el dia de la Constitució";
+        if (m == 12 && day == 8) return "la Puríssima";
+        if (m == 12 && day == 25) return "Nadal";
+        if (m == 12 && day == 26) return "Sant Esteve";
+        LocalDate easter = easterSunday(d.getYear());
+        if (d.equals(easter.minusDays(2))) return "Divendres Sant";
+        if (d.equals(easter.plusDays(1))) return "dilluns de Pasqua";
         return null;
     }
 
@@ -156,24 +134,24 @@ final class AskSayings {
 
     /** Today's reminders, in time order, saying which ones she already confirmed. */
     static String pills(List<Pill> today, LocalDateTime now) {
-        if (today.isEmpty()) return "Hoy no tienes ningún aviso de medicinas apuntado.";
+        if (today.isEmpty()) return "Avui no tens cap avís de medicines apuntat.";
         List<String> parts = new ArrayList<>();
         for (Pill p : today) {
             String when = "a " + clock(p.hour, p.minute);
             boolean past = p.hour * 60 + p.minute <= now.getHour() * 60 + now.getMinute();
             if (p.fasting) {
-                parts.add(capitalize(when) + ", " + p.title + ": recuerda ir en ayunas");
+                parts.add(capitalize(when) + ", " + p.title + ": recorda que has d'anar en dejú");
             } else if (p.confirmed) {
-                parts.add(capitalize(when) + ", " + p.title + ": ya me dijiste que te la tomaste");
+                parts.add(capitalize(when) + ", " + p.title + ": ja em vas dir que te l'havies presa");
             } else if (past) {
-                parts.add(capitalize(when) + ", " + p.title + ": no me consta que te la hayas tomado");
+                parts.add(capitalize(when) + ", " + p.title + ": no em consta que te l'hagis presa");
             } else {
-                parts.add(capitalize(when) + ", " + p.title + ": todavía no te toca");
+                parts.add(capitalize(when) + ", " + p.title + ": encara no et toca");
             }
         }
-        String head = today.size() == 1 ? "Hoy tienes un aviso. " : "Hoy tienes " + today.size() + " avisos. ";
+        String head = today.size() == 1 ? "Avui tens un avís. " : "Avui tens " + today.size() + " avisos. ";
         String tail = anyMissed(today, now)
-                ? " Si tienes dudas, no tomes otra sin preguntar a tu familia." : "";
+                ? " Si tens dubtes, no te'n prenguis cap més sense preguntar a la teva família." : "";
         return head + String.join(". ", parts) + "." + tail;
     }
 
@@ -186,35 +164,32 @@ final class AskSayings {
         return false;
     }
 
-    /** "las nueve", "las tres y media", "la una y diez": the time without the part of day, for lists. */
+    /** "les nou", "dos quarts de quatre", "la una i deu": the time without the part of day, for lists. */
     static String clock(int hour24, int minute) {
-        String t = spokenTime(hour24, minute);
-        String core = t.startsWith("Es la ") ? "la " + t.substring("Es la ".length())
-                : "las " + t.substring("Son las ".length());
-        return core.substring(0, core.lastIndexOf(" de")).replace(" en punto", "").trim();
+        return SpokenTime.clock(hour24, minute);
     }
 
     // ---- Missed calls and messages ----
 
     static String notices(List<Notice> list, int maxBodies) {
-        if (list.isEmpty()) return "No tienes llamadas perdidas ni mensajes nuevos.";
+        if (list.isEmpty()) return "No tens trucades perdudes ni missatges nous.";
         List<String> parts = new ArrayList<>();
         int bodies = 0;
         for (Notice n : list) {
             if (n.call) {
-                String times = n.count > 1 ? n.count + " llamadas perdidas" : "una llamada perdida";
-                parts.add("Tienes " + times + " de " + n.who + (n.timeHm.isEmpty() ? "" : ", a las " + n.timeHm));
+                String times = n.count > 1 ? n.count + " trucades perdudes" : "una trucada perduda";
+                parts.add("Tens " + times + " " + of(n.who) + (n.timeHm.isEmpty() ? "" : ", a les " + n.timeHm));
             } else if (bodies < maxBodies && !n.body.isEmpty()) {
                 bodies++;
-                parts.add("Mensaje de " + n.who + ". Dice: " + n.body);
+                parts.add("Missatge " + of(n.who) + ". Diu: " + n.body);
             } else {
-                parts.add("Tienes un mensaje de " + n.who);
+                parts.add("Tens un missatge " + of(n.who));
             }
         }
-        return String.join(". ", parts) + ". Para devolver la llamada, toca el aviso del inicio.";
+        return String.join(". ", parts) + ". Per tornar la trucada, toca l'avís de l'inici.";
     }
 
-    /** One short line for the day summary: "Tienes 2 llamadas perdidas y 1 mensaje." or "". */
+    /** One short line for the day summary: "Tens 2 trucades perdudes i 1 missatge." or "". */
     static String noticesShort(List<Notice> list) {
         int calls = 0;
         int msgs = 0;
@@ -224,23 +199,33 @@ final class AskSayings {
         }
         if (calls == 0 && msgs == 0) return "";
         List<String> parts = new ArrayList<>();
-        if (calls > 0) parts.add(calls == 1 ? "una llamada perdida" : calls + " llamadas perdidas");
-        if (msgs > 0) parts.add(msgs == 1 ? "un mensaje" : msgs + " mensajes");
-        return "Tienes " + String.join(" y ", parts) + ". Si quieres, dime «mensajes» y te los leo.";
+        if (calls > 0) parts.add(calls == 1 ? "una trucada perduda" : calls + " trucades perdudes");
+        if (msgs > 0) parts.add(msgs == 1 ? "un missatge" : msgs + " missatges");
+        return "Tens " + String.join(" i ", parts) + ". Si vols, digues «missatges» i te'ls llegeixo.";
+    }
+
+    /** «de Joan», «d'Anna», «d'un número desconegut»: Catalan drops the e before a vowel or h + vowel. */
+    static String of(String who) {
+        String w = who == null ? "" : who.trim();
+        String bare = java.text.Normalizer.normalize(w.toLowerCase(java.util.Locale.ROOT),
+                java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        if (bare.startsWith("h")) bare = bare.substring(1);
+        boolean vowel = !bare.isEmpty() && "aeiou".indexOf(bare.charAt(0)) >= 0;
+        return (vowel ? "d'" : "de ") + w;
     }
 
     // ---- Help texts ----
 
     static String capabilities(String name) {
-        return (name.isEmpty() ? "" : name + ", ") + "puedes pedirme: la hora, qué día es, el tiempo, las noticias, "
-                + "tus medicinas de hoy, tus mensajes, llamar a tu familia, la linterna, la radio "
-                + "o dónde estás. Toca el botón verde y dímelo con tus palabras.";
+        return (name.isEmpty() ? "" : name + ", ") + "em pots demanar: l'hora, quin dia és, el temps, les notícies, "
+                + "les teves medicines d'avui, els teus missatges, trucar a la teva família, la llanterna, la ràdio "
+                + "o on ets. Toca el botó verd i digues-m'ho amb les teves paraules.";
     }
 
     static String fallback() {
-        return "Eso no lo sé hacer. Puedo decirte la hora, el tiempo y las noticias, "
-                + "recordarte tus medicinas, llamar a tu familia, encender la linterna o decirte dónde estás. "
-                + "Toca el botón verde y pídemelo.";
+        return "Això no ho sé fer. Et puc dir l'hora, el temps i les notícies, "
+                + "recordar-te les medicines, trucar a la teva família, encendre la llanterna o dir-te on ets. "
+                + "Toca el botó verd i demana-m'ho.";
     }
 
     static String capitalize(String s) {

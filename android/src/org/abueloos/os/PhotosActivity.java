@@ -77,7 +77,7 @@ public final class PhotosActivity extends Activity {
     private static final int SLIDESHOW_FIRST_HOUR = 9;
     private static final int SLIDESHOW_END_HOUR = 22;
     private static final String TAG = "AbueloPhotos";
-    private static final Locale SPANISH = new Locale("es", "ES");
+    private static final Locale CATALAN = new Locale("ca", "ES");
 
     /** One album entry: where it is, whether she took it, and a fallback date. */
     static final class Photo {
@@ -279,7 +279,7 @@ public final class PhotosActivity extends Activity {
         Ui.crossfadeIn(imageView);
         int index = photos.indexOf(photo);
         String who = photo.own ? getString(R.string.photos_own) : FamilyPhotos.caption(this, photo.uri);
-        String day = new SimpleDateFormat("EEEE d", SPANISH).format(new Date(d.takenMs > 0 ? d.takenMs : photo.fallbackMs));
+        String day = new SimpleDateFormat("EEEE d", CATALAN).format(new Date(d.takenMs > 0 ? d.takenMs : photo.fallbackMs));
         String when = getString(R.string.photos_when_count, day, index + 1, photos.size());
         shownDay = day;
         captionWho.setText(who);

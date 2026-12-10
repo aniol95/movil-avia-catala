@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * JVM self-test of PREGUNTAR's pure classes: AskSafetyRules (family alerts), AskIntents
- * (what was asked), AskSayings (spoken time and dates), AskRss (headlines) and AskForecast (sky).
+ * (what was asked), AskSayings and SpokenTime (time and dates in Catalan), AskRss (headlines) and
+ * AskForecast (sky).
  *
  *   bash tools/ask_selftest.sh   (from the app folder, next to build.sh)
  *
@@ -33,35 +34,35 @@ public final class AskSelfTest {
     // ---- AskSafetyRules: same phrases as the server's free safety rules ----
 
     private static void safetyRules() {
-        hit("fall, cannot get up", "Me he caído y no me puedo levantar", "caida", true);
-        hit("cannot get up (reflexive)", "no puedo levantarme del suelo", "caida", true);
-        hit("cannot stand up", "No puedo ponerme de pie", "caida", true);
-        hit("chest pain", "tengo dolor en el pecho", "salud", true);
-        hit("chest hurts a lot", "me duele mucho el pecho", "salud", true);
-        hit("cannot breathe", "no puedo respirar", "salud", true);
-        hit("call an ambulance", "llámame a una ambulancia", "salud", true);
-        hit("call 112", "llama al 112", "salud", true);
-        hit("fell", "me he caído en el pasillo", "caida", false);
-        hit("fell (short form)", "Me caí", "caida", false);
-        hit("on the floor", "me he ido al suelo", "caida", false);
-        hit("feels ill", "me encuentro mal", "salud", false);
-        hit("dizzy", "estoy mareada", "salud", false);
-        hit("lost", "me he perdido", "perdido", false);
-        hit("does not know where", "no sé dónde estoy", "perdido", false);
-        hit("asked for a code", "me piden el código que me ha llegado por mensaje", "estafa", false);
-        hit("asked for money", "me ha pedido que le haga un bizum", "estafa", false);
-        hit("says it is the bank", "dicen que son del banco", "estafa", false);
-        hit("extra spaces", "  me   he    caído  ", "caida", false);
-        hit("upper case and accents", "ME HE CAÍDO", "caida", false);
-        hit("serious rule wins", "me he caído, no puedo levantarme", "caida", true);
-        none("blind, not a fall", "no puedo levantar la persiana");
-        none("saw an ambulance", "vi una ambulancia");
-        none("sleepy", "me caigo de sueño");
-        none("ordinary question", "qué hora es");
-        none("weather", "qué tiempo hace mañana");
+        hit("fall, cannot get up", "M'he caigut i no em puc aixecar", "caida", true);
+        hit("cannot get up (reflexive)", "no puc aixecar-me de terra", "caida", true);
+        hit("chest pain", "tinc dolor al pit", "salud", true);
+        hit("chest hurts a lot", "em fa molt mal el pit", "salud", true);
+        hit("cannot breathe", "no puc respirar", "salud", true);
+        hit("call an ambulance", "truca'm una ambulància", "salud", true);
+        hit("call 112", "truca al 112", "salud", true);
+        hit("fell", "m'he caigut al passadís", "caida", false);
+        hit("fell, typographic apostrophe", "m’he caigut", "caida", false);
+        hit("on the floor", "he anat a terra", "caida", false);
+        hit("feels ill", "em trobo malament", "salud", false);
+        hit("dizzy", "estic marejada", "salud", false);
+        hit("lost", "m'he perdut", "perdido", false);
+        hit("does not know where", "no sé on soc", "perdido", false);
+        hit("asked for a code", "em demanen el codi que m'ha arribat per missatge", "estafa", false);
+        hit("asked for money", "m'ha demanat que li faci un bizum", "estafa", false);
+        hit("says it is the bank", "diuen que són del banc", "estafa", false);
+        hit("extra spaces", "  m'he   caigut  ", "caida", false);
+        hit("upper case and accents", "M'HE CAIGUT", "caida", false);
+        hit("serious rule wins", "m'he caigut, no em puc aixecar", "caida", true);
+        hit("Spanish still works", "Me he caído y no me puedo levantar", "caida", true);
+        hit("Spanish scam", "dicen que son del banco", "estafa", false);
+        none("blind, not a fall", "no puc aixecar la persiana");
+        none("saw an ambulance", "he vist una ambulància");
+        none("ordinary question", "quina hora és");
+        none("weather", "quin temps farà demà");
         none("empty", "   ");
         none("null", null);
-        check("normalize keeps punctuation", "me he caido, hoy.".equals(AskSafetyRules.normalize("Me he caído,  hoy.")));
+        check("normalize keeps punctuation", "m'he caigut, avui.".equals(AskSafetyRules.normalize("M'he caigut,  avui.")));
     }
 
     private static void hit(String name, String text, String kind, boolean serious) {
@@ -77,28 +78,40 @@ public final class AskSelfTest {
 
     private static void intents() {
         List<AskIntents.Person> people = Arrays.asList(
-                new AskIntents.Person(0, "Carmen", "hija"),
-                new AskIntents.Person(1, "Luis", "nieto"));
-        kind("time", "¿Qué hora es?", people, AskIntents.Kind.TIME);
-        kind("not time: ahora", "ahora", people, AskIntents.Kind.UNKNOWN);
-        kind("date", "¿a cuántos estamos?", people, AskIntents.Kind.DATE);
-        kind("fall is help", "me he caído", people, AskIntents.Kind.HELP);
-        kind("where", "me he perdido", people, AskIntents.Kind.WHERE);
-        kind("weather", "¿va a llover?", people, AskIntents.Kind.WEATHER);
-        kind("not weather: a tiempo", "llego a tiempo", people, AskIntents.Kind.UNKNOWN);
-        kind("news", "cuéntame las noticias", people, AskIntents.Kind.NEWS);
-        kind("torch on", "enciende la linterna", people, AskIntents.Kind.TORCH_ON);
-        kind("torch off", "apaga la luz", people, AskIntents.Kind.TORCH_OFF);
-        kind("battery", "¿cuánta batería me queda?", people, AskIntents.Kind.BATTERY);
-        kind("radio", "pon la radio", people, AskIntents.Kind.RADIO);
-        kind("call who", "llama", people, AskIntents.Kind.CALL_WHO);
-        AskIntents.Match call = AskIntents.match("llama a mi hija", people);
-        check("call the daughter", call.kind == AskIntents.Kind.CALL && call.contactIndex == 0);
-        AskIntents.Match typo = AskIntents.match("llama a Luiz", people);
+                new AskIntents.Person(0, "Carme", "Hija"),
+                new AskIntents.Person(1, "Lluís", "nieto"));
+        kind("time", "Quina hora és?", people, AskIntents.Kind.TIME);
+        kind("not time: ara", "ara", people, AskIntents.Kind.UNKNOWN);
+        kind("date", "a quants som?", people, AskIntents.Kind.DATE);
+        kind("date: what day", "quin dia és avui", people, AskIntents.Kind.DATE);
+        kind("fall is help", "m'he caigut", people, AskIntents.Kind.HELP);
+        kind("where", "m'he perdut", people, AskIntents.Kind.WHERE);
+        kind("weather", "plourà?", people, AskIntents.Kind.WEATHER);
+        kind("weather: what is it like", "quin temps fa", people, AskIntents.Kind.WEATHER);
+        kind("not weather: a temps", "arribo a temps", people, AskIntents.Kind.UNKNOWN);
+        kind("news", "explica'm les notícies", people, AskIntents.Kind.NEWS);
+        kind("torch on", "encén la llanterna", people, AskIntents.Kind.TORCH_ON);
+        kind("torch off", "apaga el llum", people, AskIntents.Kind.TORCH_OFF);
+        kind("battery", "quanta bateria em queda?", people, AskIntents.Kind.BATTERY);
+        kind("radio", "posa la ràdio", people, AskIntents.Kind.RADIO);
+        kind("radio station", "posa'm RAC1", people, AskIntents.Kind.RADIO);
+        kind("meds", "m'he de prendre la pastilla?", people, AskIntents.Kind.MEDS);
+        kind("messages", "qui m'ha trucat?", people, AskIntents.Kind.MESSAGES);
+        kind("summary", "bon dia", people, AskIntents.Kind.SUMMARY);
+        kind("repeat", "torna-m'ho a dir", people, AskIntents.Kind.REPEAT);
+        kind("thanks", "moltes gràcies", people, AskIntents.Kind.THANKS);
+        kind("capabilities", "què et puc demanar?", people, AskIntents.Kind.CAPABILITIES);
+        kind("call who", "truca", people, AskIntents.Kind.CALL_WHO);
+        kind("Spanish still works", "¿Qué hora es?", people, AskIntents.Kind.TIME);
+        AskIntents.Match call = AskIntents.match("truca a la meva filla", people);
+        check("call the daughter (relation written in Spanish)", call.kind == AskIntents.Kind.CALL && call.contactIndex == 0);
+        AskIntents.Match grandson = AskIntents.match("truca al meu net", people);
+        check("call the grandson", grandson.kind == AskIntents.Kind.CALL && grandson.contactIndex == 1);
+        AskIntents.Match typo = AskIntents.match("truca a Lluïs", people);
         check("call with a small speech error", typo.kind == AskIntents.Kind.CALL && typo.contactIndex == 1);
-        AskIntents.Match tomorrow = AskIntents.match("¿lloverá mañana?", people);
+        AskIntents.Match tomorrow = AskIntents.match("plourà demà?", people);
         check("weather tomorrow", tomorrow.kind == AskIntents.Kind.WEATHER && tomorrow.tomorrow);
-        AskIntents.Match morning = AskIntents.match("¿hace frío esta mañana?", people);
+        AskIntents.Match morning = AskIntents.match("fa fred aquest matí?", people);
         check("this morning is today", morning.kind == AskIntents.Kind.WEATHER && !morning.tomorrow);
         check("levenshtein", AskIntents.distance("carmen", "carmela") == 2);
     }
@@ -109,30 +122,44 @@ public final class AskSelfTest {
     }
 
     private static void fillers() {
-        check("fillers dropped", "que hora es".equals(AskIntents.normalize("Oye, ¿qué hora es, por favor?")));
-        check("unknown word kept", "compi que hora es".equals(AskIntents.normalize("compi qué hora es")));
-        AskIntents.addFiller("Compi");
-        check("added filler dropped", "que hora es".equals(AskIntents.normalize("compi qué hora es")));
+        check("fillers dropped", "quina hora es".equals(AskIntents.normalize("Escolta, quina hora és, si us plau?")));
+        check("unknown word kept", "nena quina hora es".equals(AskIntents.normalize("nena quina hora és")));
+        AskIntents.addFiller("Nena");
+        check("added filler dropped", "quina hora es".equals(AskIntents.normalize("nena quina hora és")));
         AskIntents.addFiller("  ");
-        check("blank filler ignored", "que hora es".equals(AskIntents.normalize("qué hora es")));
+        check("blank filler ignored", "quina hora es".equals(AskIntents.normalize("quina hora és")));
     }
 
     // ---- AskSayings ----
 
     private static void sayings() {
-        eq("quarter past five", "Son las cinco y cuarto de la tarde.", AskSayings.spokenTime(17, 15));
-        eq("one o'clock", "Es la una en punto de la tarde.", AskSayings.spokenTime(13, 0));
-        eq("midnight", "Son las doce de la noche.", AskSayings.spokenTime(0, 0));
-        eq("ten to one", "Es la una menos diez de la tarde.", AskSayings.spokenTime(12, 50));
+        eq("quarter past five", "És un quart de sis de la tarda.", AskSayings.spokenTime(17, 15));
+        eq("half past twelve", "Són dos quarts d'una del migdia.", AskSayings.spokenTime(12, 30));
+        eq("one o'clock", "És la una en punt del migdia.", AskSayings.spokenTime(13, 0));
+        eq("five o'clock", "Són les cinc en punt de la tarda.", AskSayings.spokenTime(17, 0));
+        eq("midnight", "Són les dotze de la nit.", AskSayings.spokenTime(0, 0));
+        eq("ten past nine", "Són les nou i deu del matí.", AskSayings.spokenTime(9, 10));
+        eq("ten to one", "Són tres quarts i cinc d'una del migdia.", AskSayings.spokenTime(12, 50));
+        eq("odd minutes", "Són dos quarts i dos minuts d'onze de la nit.", AskSayings.spokenTime(22, 32));
+        eq("one minute", "És un quart i un minut de vuit de la tarda.", AskSayings.spokenTime(19, 16));
+        eq("evening", "Són les vuit en punt del vespre.", AskSayings.spokenTime(20, 0));
+        eq("clock for lists", "tres quarts de nou", AskSayings.clock(8, 45));
+        eq("clock, two o'clock", "les dues", AskSayings.clock(14, 0));
         eq("easter 2026", LocalDate.of(2026, 4, 5), AskSayings.easterSunday(2026));
-        eq("good friday 2026", "Viernes Santo", AskSayings.holiday(LocalDate.of(2026, 4, 3)));
-        eq("8 december", "la Inmaculada Concepción", AskSayings.holiday(LocalDate.of(2026, 12, 8)));
+        eq("good friday 2026", "Divendres Sant", AskSayings.holiday(LocalDate.of(2026, 4, 3)));
+        eq("easter monday 2026", "dilluns de Pasqua", AskSayings.holiday(LocalDate.of(2026, 4, 6)));
+        eq("8 december", "la Puríssima", AskSayings.holiday(LocalDate.of(2026, 12, 8)));
+        eq("la Diada", "la Diada", AskSayings.holiday(LocalDate.of(2026, 9, 11)));
         check("ordinary day", AskSayings.holiday(LocalDate.of(2026, 12, 9)) == null);
-        check("spoken date", AskSayings.spokenDate(LocalDate.of(2026, 12, 8))
-                .startsWith("Hoy es martes, 8 de diciembre de 2026. Es fiesta en toda España"));
-        check("tomorrow is a holiday", AskSayings.spokenDate(LocalDate.of(2026, 12, 7)).contains("Mañana es fiesta"));
-        eq("greeting morning", "Buenos días", AskSayings.greeting(9));
-        eq("greeting night", "Buenas noches", AskSayings.greeting(22));
+        eq("spoken date", "Avui és dimarts, 8 de desembre de 2026. Avui és festa: la Puríssima.",
+                AskSayings.spokenDate(LocalDate.of(2026, 12, 8)));
+        check("month with apostrophe", AskSayings.spokenDate(LocalDate.of(2026, 4, 14)).startsWith("Avui és dimarts, 14 d'abril"));
+        check("tomorrow is a holiday", AskSayings.spokenDate(LocalDate.of(2026, 12, 7)).contains("Demà és festa"));
+        eq("greeting morning", "Bon dia", AskSayings.greeting(9));
+        eq("greeting night", "Bona nit", AskSayings.greeting(22));
+        eq("of a name", "d'Anna", AskSayings.of("Anna"));
+        eq("of a name with h", "d'Helena", AskSayings.of("Helena"));
+        eq("of a consonant", "de Joan", AskSayings.of("Joan"));
     }
 
     // ---- AskRss ----
@@ -154,15 +181,20 @@ public final class AskSelfTest {
         long now = java.time.ZonedDateTime.parse("2026-12-08T12:00:00Z").toInstant().toEpochMilli();
         check("fresh feed", AskRss.isFresh(xml, now, 2 * 24 * 3_600_000L));
         check("stale feed", !AskRss.isFresh(xml, now + 5L * 24 * 3_600_000L, 2 * 24 * 3_600_000L));
-        check("no headlines sentence", AskRss.spoken(Collections.emptyList(), "").startsWith("Ahora mismo no puedo"));
+        check("no headlines sentence", AskRss.spoken(Collections.emptyList(), "").startsWith("Ara mateix no puc"));
+        check("source with apostrophe", AskRss.spoken(Arrays.asList("Un titular prou llarg", "Un altre titular llarg"),
+                "VilaWeb").startsWith("Les notícies de VilaWeb. Primera: Un titular prou llarg."));
+        String cdata = "<rss><channel><item><title><![CDATA[La Grossa de Cap d'Any ja té data]]></title>"
+                + "<pubDate><![CDATA[Wed, 09 Dec 2026 17:01:05 +0000]]></pubDate></item></channel></rss>";
+        check("pubDate inside CDATA (Ara)", AskRss.isFresh(cdata, now, 2 * 24 * 3_600_000L));
     }
 
     // ---- AskForecast ----
 
     private static void forecast() {
-        eq("clear sky", "despejado", AskForecast.sky("clearsky_day"));
-        eq("light showers", "chubascos flojos", AskForecast.sky("lightrainshowers_night"));
-        eq("storm", "tormenta", AskForecast.sky("rainandthunder"));
+        eq("clear sky", "serè", AskForecast.sky("clearsky_day"));
+        eq("light showers", "ruixats febles", AskForecast.sky("lightrainshowers_night"));
+        eq("storm", "tempesta", AskForecast.sky("rainandthunder"));
         eq("unknown symbol", "", AskForecast.sky("whatever"));
     }
 

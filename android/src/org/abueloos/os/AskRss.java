@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * PREGUNTAR: headlines from a free Spanish RSS feed, titles only (no links, no bodies), cleaned
+ * PREGUNTAR: headlines from a free Catalan RSS feed, titles only (no links, no bodies), cleaned
  * up to be read aloud slowly. Pure Java so it is unit-tested on the JVM.
  *
  * Headlines about killings, shootings and the like are skipped while there are enough others:
@@ -19,10 +19,12 @@ import java.util.regex.Pattern;
 final class AskRss {
     private static final Pattern ITEM = Pattern.compile("<item[\\s>].*?</item>", Pattern.DOTALL);
     private static final Pattern TITLE = Pattern.compile("<title[^>]*>(.*?)</title>", Pattern.DOTALL);
-    private static final Pattern PUB_DATE = Pattern.compile("<pubDate>\\s*([^<]+?)\\s*</pubDate>");
+    private static final Pattern PUB_DATE = Pattern.compile(
+            "<pubDate>\\s*(?:<!\\[CDATA\\[)?\\s*([^<\\]]+?)\\s*(?:\\]\\]>)?\\s*</pubDate>");
     private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(x?)([0-9a-fA-F]+);");
-    private static final String[] GRIM = {"muert", "asesin", "acuchill", "apuñal", "tiroteo", "cadaver", "cadáver",
-            "violac", "violad", "matan", "mata a", "degoll", "decapit", "suicid", "atentado", "masacre", "crimen"};
+    private static final String[] GRIM = {"mort", "assassin", "apunyal", "ganivet", "tiroteig", "cadàver", "cadaver",
+            "violac", "violad", "maten", "mata a", "degoll", "decapit", "suicid", "suïcid", "atemptat", "massacre",
+            "crim", "muert", "asesin", "acuchill", "apuñal", "tiroteo", "matan", "atentado", "masacre"};
     /** Longest headline read out; longer ones are cut at a word boundary. */
     static final int MAX_TITLE_CHARS = 140;
 
@@ -111,24 +113,24 @@ final class AskRss {
 
     private static boolean isLiveBlog(String t) {
         String low = t.toLowerCase(Locale.ROOT);
-        return low.contains("última hora") || low.contains("ultima hora") || low.contains("en directo")
-                || low.startsWith("directo");
+        return low.contains("última hora") || low.contains("ultima hora") || low.contains("en directe")
+                || low.contains("en directo") || low.startsWith("directe") || low.startsWith("directo");
     }
 
     static boolean isGrim(String t) {
-        String low = t.toLowerCase(new Locale("es", "ES"));
+        String low = t.toLowerCase(new Locale("ca", "ES"));
         for (String g : GRIM) if (low.contains(g)) return true;
         return false;
     }
 
     /** The headlines as one slow reading: numbered, with a pause between them. */
     static String spoken(List<String> titles, String source) {
-        if (titles.isEmpty()) return "Ahora mismo no puedo traer las noticias. Prueba dentro de un rato.";
-        StringBuilder sb = new StringBuilder("Las noticias de ").append(source).append(". ");
-        String[] ordinals = {"Primera", "Segunda", "Tercera", "Cuarta", "Quinta"};
+        if (titles.isEmpty()) return "Ara mateix no puc portar les notícies. Torna-ho a provar d'aquí a una estona.";
+        StringBuilder sb = new StringBuilder("Les notícies ").append(AskSayings.of(source)).append(". ");
+        String[] ordinals = {"Primera", "Segona", "Tercera", "Quarta", "Cinquena"};
         for (int i = 0; i < titles.size(); i++) {
-            sb.append(i < ordinals.length ? ordinals[i] : "Otra").append(": ").append(titles.get(i)).append(". ");
+            sb.append(i < ordinals.length ? ordinals[i] : "Una altra").append(": ").append(titles.get(i)).append(". ");
         }
-        return sb.append("Si quieres que te las repita, dime «repite».").toString();
+        return sb.append("Si vols que te les repeteixi, digues «repeteix».").toString();
     }
 }

@@ -51,7 +51,7 @@ import java.util.Locale;
  */
 public class FamilyActivity extends Activity {
     private static final String TAG = "AbueloFamilyAdmin";
-    private static final Locale SPANISH = new Locale("es", "ES");
+    private static final Locale CATALAN = new Locale("ca", "ES");
     private static final String STATE_UNLOCKED = "family_unlocked";
     private static final int DIALER_ROLE_REQUEST = 101;
 
@@ -621,7 +621,7 @@ public class FamilyActivity extends Activity {
         addButton(col, getString(R.string.family_pin_change), () -> renderGate(Mode.CREATE));
         long last = AbueloStore.familyPinLastLockout(this);
         if (last > 0) {
-            String when = new SimpleDateFormat("dd/MM HH:mm", SPANISH).format(new Date(last));
+            String when = new SimpleDateFormat("dd/MM HH:mm", CATALAN).format(new Date(last));
             col.addView(FamilyPanelViews.paragraph(this, getString(R.string.family_pin_last_lockout, when)), panelParams(PANEL_GAP_DP));
         }
     }
@@ -830,7 +830,7 @@ public class FamilyActivity extends Activity {
         PackageManager pm = getPackageManager();
         Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> apps = new ArrayList<>(pm.queryIntentActivities(main, 0));
-        Collator byName = Collator.getInstance(SPANISH);
+        Collator byName = Collator.getInstance(CATALAN);
         apps.sort((a, b) -> byName.compare(a.loadLabel(pm).toString(), b.loadLabel(pm).toString()));
         return apps;
     }

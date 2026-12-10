@@ -29,7 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Radio (spec §6.13): four Spanish stations on fixed cards, a two-line status, APAGAR LA RADIO and
+ * Radio (spec §6.13): four Catalan stations on fixed cards, a two-line status, APAGAR LA RÀDIO and
  * VOLVER AL INICIO. No scroll, no ads; it turns itself off after 60 minutes in case she falls asleep.
  *
  * Built for weak home Wi-Fi: the screen never waits for the network (old players are released
@@ -105,7 +105,7 @@ public final class RadioActivity extends Activity {
         /** For the log only. */
         final String key;
         final int nameRes;
-        /** How a sentence names it: «la Cadena SER», «Radio Nacional». */
+        /** How a sentence names it: «Catalunya Ràdio», «RAC1». */
         final int phraseRes;
         final String url;
         final int logo;
@@ -122,17 +122,17 @@ public final class RadioActivity extends Activity {
         }
     }
 
+    /** Catalan stations; the three CCMA/Godó streams send a head start (checked 2026-12-10). */
     private static final Station[] STATIONS = {
-            new Station("rne", R.string.radio_station_rne, R.string.radio_phrase_rne,
-                    "https://rtvelivestream.rtve.es/rtvesec/rne/rne_r1_main.m3u8", R.drawable.logo_radio_rne, 0L),
-            new Station("ser", R.string.radio_station_ser, R.string.radio_phrase_ser,
-                    "https://playerservices.streamtheworld.com/api/livestream-redirect/CADENASER.mp3",
-                    R.drawable.logo_radio_ser, 0L),
-            new Station("cope", R.string.radio_station_cope, R.string.radio_phrase_cope,
-                    "https://net1-cope-rrcast.flumotion.com/cope/net1-low.mp3", R.drawable.logo_radio_cope,
-                    NO_HEAD_START_WAIT_MS),
-            new Station("clasica", R.string.radio_station_clasica, R.string.radio_phrase_clasica,
-                    "https://rtvelivestream.rtve.es/rtvesec/rne/rne_r2_main.m3u8", R.drawable.logo_radio_clasica, 0L)
+            new Station("catradio", R.string.radio_station_catradio, R.string.radio_phrase_catradio,
+                    "https://shoutcast.ccma.cat/ccma/catalunyaradioHD.mp3", R.drawable.logo_radio_catradio, 0L),
+            new Station("rac1", R.string.radio_station_rac1, R.string.radio_phrase_rac1,
+                    "https://playerservices.streamtheworld.com/api/livestream-redirect/RAC_1.mp3",
+                    R.drawable.logo_radio_rac1, 0L),
+            new Station("radio4", R.string.radio_station_radio4, R.string.radio_phrase_radio4,
+                    "https://rtvelivestream.rtve.es/rtvesec/rne/rne_r4_main.m3u8", R.drawable.logo_radio_radio4, 0L),
+            new Station("catmusica", R.string.radio_station_catmusica, R.string.radio_phrase_catmusica,
+                    "https://shoutcast.ccma.cat/ccma/catalunyamusicaHD.mp3", R.drawable.logo_radio_catmusica, 0L)
     };
 
     /** What the status line says. Trouble states give way to the weak Wi-Fi pair when the signal is weak. */
@@ -555,8 +555,9 @@ public final class RadioActivity extends Activity {
             Calendar off = Calendar.getInstance();
             off.setTimeInMillis(autoOffAtMillis);
             String spokenTime = SpokenTime.time(off);
-            String[] clock = clockForScreen(spokenTime);
-            showTransient(StatusLine.State.OK, R.drawable.ic_schedule, getString(R.string.radio_auto_off_1, clock[0]),
+            String[] clock = clockForScreen(SpokenTime.clock(off.get(Calendar.HOUR_OF_DAY), off.get(Calendar.MINUTE)));
+            showTransient(StatusLine.State.OK, R.drawable.ic_schedule,
+                    getString(R.string.radio_auto_off_1, clock[0]).trim(),
                     getString(R.string.radio_auto_off_2, clock[1]));
             VoiceSpeaker.speak(this, getString(R.string.radio_spoken_already_playing, phrase, spokenTime));
             return;
@@ -579,17 +580,17 @@ public final class RadioActivity extends Activity {
     }
 
     /**
-     * «las seis y media de la tarde» → {«las», «seis y media»}: the part of the day is dropped on
-     * screen (60 minutes ahead it is never in doubt) so the line fits 360 dp; the voice keeps it.
+     * «les sis i deu» → {«les», «sis i deu»}; «un quart de set» → {«», «un quart de set»}. The part of
+     * the day is left out on screen (60 minutes ahead it is never in doubt) so the line fits 360 dp;
+     * the voice keeps it.
      */
-    static String[] clockForScreen(String spokenTime) {
-        String clock = spokenTime;
-        int cut = clock.indexOf(" de la ");
-        if (cut < 0) cut = clock.indexOf(" del ");
-        if (cut > 0) clock = clock.substring(0, cut);
-        int space = clock.indexOf(' ');
-        if (space <= 0) return new String[]{"las", clock};
-        return new String[]{clock.substring(0, space), clock.substring(space + 1)};
+    static String[] clockForScreen(String clock) {
+        for (String article : new String[]{"les ", "la "}) {
+            if (clock.startsWith(article)) {
+                return new String[]{article.trim(), clock.substring(article.length())};
+            }
+        }
+        return new String[]{"", clock};
     }
 
     // =============================================================================================

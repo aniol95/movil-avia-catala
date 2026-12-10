@@ -1,35 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aviso screen and notice arrival (G3). Every name starts with notice_. -->
+<!-- Avís screen and notice arrival (G3). Every name starts with notice_. -->
 <resources>
-    <string name="notice_title">AVISO</string>
+    <string name="notice_title">AVÍS</string>
 
     <!-- Card kickers -->
-    <string name="notice_kicker_call">Te ha llamado</string>
-    <string name="notice_kicker_call_times">Te ha llamado %1$d veces</string>
-    <string name="notice_kicker_sms">Mensaje de</string>
-    <string name="notice_kicker_unknown">NO LO CONOCES</string>
-    <string name="notice_hidden_number">NÚMERO OCULTO</string>
-    <string name="notice_unknown_warning">Si dice que es de tu familia, cuélgale y llama tú a %1$s.</string>
-    <string name="notice_unknown_warning_family">Si dice que es de tu familia, cuélgale y llama tú a tu familia.</string>
-    <string name="notice_page">Página %1$d de %2$d</string>
+    <string name="notice_kicker_call">T\'ha trucat</string>
+    <string name="notice_kicker_call_times">T\'ha trucat %1$d vegades</string>
+    <string name="notice_kicker_sms">Missatge de</string>
+    <string name="notice_kicker_unknown">NO EL CONEIXES</string>
+    <string name="notice_hidden_number">NÚMERO OCULT</string>
+    <string name="notice_unknown_warning">Si diu que és de la teva família, penja-li i truca tu a %1$s.</string>
+    <string name="notice_unknown_warning_family">Si diu que és de la teva família, penja-li i truca tu a la teva família.</string>
+    <string name="notice_page">Pàgina %1$d de %2$d</string>
 
     <!-- Keys -->
-    <string name="notice_call_to">LLAMAR A %1$s</string>
-    <string name="notice_call_verb">LLAMAR</string>
-    <string name="notice_seen">YA LO HE VISTO</string>
-    <string name="notice_dismissed">AVISO QUITADO</string>
-    <string name="notice_call_busy">Ahora no se puede, estás en una llamada.</string>
+    <string name="notice_call_to">TRUCAR A %1$s</string>
+    <string name="notice_call_verb">TRUCAR</string>
+    <string name="notice_seen">JA HO HE VIST</string>
+    <string name="notice_dismissed">AVÍS TRET</string>
+    <string name="notice_call_busy">Ara no es pot, estàs en una trucada.</string>
 
     <!-- Voice on arrival -->
-    <string name="notice_arrival_call">%1$s te ha llamado. Toca la tarjeta amarilla.</string>
-    <string name="notice_arrival_sms">Tienes un mensaje de %1$s. Toca la tarjeta amarilla.</string>
-    <string name="notice_arrival_unknown">Cuidado, es un número que no conoces. Toca la tarjeta amarilla.</string>
+    <string name="notice_arrival_call">%1$s t\'ha trucat. Toca la targeta groga.</string>
+    <string name="notice_arrival_sms">Tens un missatge de %1$s. Toca la targeta groga.</string>
+    <string name="notice_arrival_unknown">Compte, és un número que no coneixes. Toca la targeta groga.</string>
 
-    <!-- Voice on the Aviso screen -->
-    <string name="notice_read_call">%1$s te ha llamado %2$s.</string>
-    <string name="notice_read_call_times">%1$s te ha llamado %2$d veces. La última, %3$s.</string>
-    <string name="notice_read_sms">Mensaje de %1$s, %2$s. Dice: %3$s</string>
-    <string name="notice_read_unknown_call">Cuidado, es un número que no conoces. Te ha llamado el %1$s, %2$s.</string>
-    <string name="notice_read_hidden_call">Cuidado, es un número que no conoces. Te ha llamado un número oculto, %1$s.</string>
-    <string name="notice_read_unknown_sms">Cuidado, es un número que no conoces. Dice: %1$s</string>
+    <!-- Voice on the Avís screen -->
+    <string name="notice_read_call">%1$s t\'ha trucat %2$s.</string>
+    <string name="notice_read_call_times">%1$s t\'ha trucat %2$d vegades. L\'última, %3$s.</string>
+    <string name="notice_read_sms">Missatge de %1$s, %2$s. Diu: %3$s</string>
+    <string name="notice_read_unknown_call">Compte, és un número que no coneixes. T\'ha trucat el %1$s, %2$s.</string>
+    <string name="notice_read_hidden_call">Compte, és un número que no coneixes. T\'ha trucat un número ocult, %1$s.</string>
+    <string name="notice_read_unknown_sms">Compte, és un número que no coneixes. Diu: %1$s</string>
 </resources>

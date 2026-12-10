@@ -1,49 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Call screen (InCallActivity) and caller announcements (AbueloInCallService), es-ES. -->
+<!-- Call screen (InCallActivity) and caller announcements (AbueloInCallService), ca-ES. -->
 <resources>
     <!-- Status line at the top -->
-    <string name="call_ringing">TE LLAMA</string>
-    <string name="call_dialing">LLAMANDO A</string>
-    <string name="call_dialing_hint">Espera a que conteste…</string>
-    <string name="call_active">HABLANDO CON</string>
-    <string name="call_holding">LLAMADA EN ESPERA</string>
-    <string name="call_emergency">EMERGENCIAS</string>
-    <string name="call_emergency_hint">Di dónde estás.</string>
-    <string name="call_hidden_number">NÚMERO OCULTO</string>
+    <string name="call_ringing">ET TRUCA</string>
+    <string name="call_dialing">TRUCANT A</string>
+    <string name="call_dialing_hint">Espera que contesti…</string>
+    <string name="call_active">PARLANT AMB</string>
+    <string name="call_holding">TRUCADA EN ESPERA</string>
+    <string name="call_emergency">EMERGÈNCIES</string>
+    <string name="call_emergency_hint">Digues on ets.</string>
+    <string name="call_hidden_number">NÚMERO OCULT</string>
 
     <!-- Unknown incoming caller card; the secret word itself is never printed -->
-    <string name="call_warn_title">NO LO CONOCES</string>
-    <string name="call_warn_secret">Pídele la palabra secreta.</string>
-    <string name="call_warn_bank">Nadie del banco pide claves.</string>
-    <string name="call_warn_abroad">Es de fuera de España.</string>
+    <string name="call_warn_title">NO EL CONEIXES</string>
+    <string name="call_warn_secret">Demana-li la paraula secreta.</string>
+    <string name="call_warn_bank">Ningú del banc demana claus.</string>
+    <string name="call_warn_abroad">És de fora d\'Espanya.</string>
 
     <!-- Keys -->
     <string name="call_answer">CONTESTAR</string>
     <string name="call_decline">NO CONTESTAR</string>
-    <string name="call_connecting">CONECTANDO…</string>
-    <string name="call_speaker">ALTAVOZ</string>
+    <string name="call_connecting">CONNECTANT…</string>
+    <string name="call_speaker">ALTAVEU</string>
     <string name="call_keypad">NÚMEROS</string>
-    <string name="call_hangup">COLGAR</string>
+    <string name="call_hangup">PENJAR</string>
 
     <!-- End cards: %1$s is the contact's name in capitals -->
-    <string name="call_end_local">LLAMADA TERMINADA</string>
-    <string name="call_end_remote_named">%1$s HA COLGADO</string>
-    <string name="call_end_remote">HA COLGADO</string>
+    <string name="call_end_local">TRUCADA ACABADA</string>
+    <string name="call_end_remote_named">%1$s HA PENJAT</string>
+    <string name="call_end_remote">HA PENJAT</string>
     <string name="call_end_no_answer_named">%1$s NO CONTESTA</string>
     <string name="call_end_no_answer">NO CONTESTA</string>
     <string name="call_end_busy_named">%1$s COMUNICA</string>
     <string name="call_end_busy">COMUNICA</string>
-    <string name="call_end_failed">NO SE HA PODIDO LLAMAR</string>
+    <string name="call_end_failed">NO S\'HA POGUT TRUCAR</string>
 
     <!-- Voice: %1$s is the contact's name as saved -->
-    <string name="call_announce_named">Te llama %1$s.</string>
-    <string name="call_announce_unknown">Te llama un número que no conoces.</string>
-    <string name="call_said_local">Llamada terminada.</string>
-    <string name="call_said_remote_named">%1$s ha colgado.</string>
-    <string name="call_said_remote">Ha colgado.</string>
-    <string name="call_said_no_answer_named">%1$s no contesta. Puedes probar otra vez.</string>
-    <string name="call_said_no_answer">No contesta. Puedes probar otra vez.</string>
-    <string name="call_said_busy_named">%1$s comunica. Puedes probar otra vez.</string>
-    <string name="call_said_busy">Comunica. Puedes probar otra vez.</string>
-    <string name="call_said_failed">No se ha podido llamar. Mira si hay cobertura y prueba otra vez.</string>
+    <string name="call_announce_named">Et truca %1$s.</string>
+    <string name="call_announce_unknown">Et truca un número que no coneixes.</string>
+    <string name="call_said_local">Trucada acabada.</string>
+    <string name="call_said_remote_named">%1$s ha penjat.</string>
+    <string name="call_said_remote">Ha penjat.</string>
+    <string name="call_said_no_answer_named">%1$s no contesta. Ho pots tornar a provar.</string>
+    <string name="call_said_no_answer">No contesta. Ho pots tornar a provar.</string>
+    <string name="call_said_busy_named">%1$s comunica. Ho pots tornar a provar.</string>
+    <string name="call_said_busy">Comunica. Ho pots tornar a provar.</string>
+    <string name="call_said_failed">No s\'ha pogut trucar. Mira si hi ha cobertura i torna-ho a provar.</string>
 </resources>
