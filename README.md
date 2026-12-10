@@ -44,7 +44,7 @@ son públicas: no pongas en ellas tu correo, tu teléfono ni datos de tu familia
 - PREGUNTAR: asistente por voz sin IA. Responde a la hora, el tiempo, las noticias, la radio, llamar a la familia,
   las medicinas, la linterna, «¿dónde estoy?» y leer los avisos. Si dice que se ha caído, que se encuentra mal,
   que se ha perdido o que le quieren estafar, avisa a la familia.
-- Pulsación «anti-roce»: un botón solo responde si se aprieta de verdad (≥ 55 ms), con clic y vibración.
+- Pulsación «antirroce»: un botón solo responde si se aprieta de verdad (≥ 55 ms), con clic y vibración.
 - Teléfono a pantalla completa con letra gigante; manos libres al contestar.
 - Si llama alguien de la familia marcado como «descolgar solo», lo anuncia en voz alta y descuelga.
 - Bloqueo opcional de números desconocidos y ocultos, con «espera al médico» (3 h sin bloqueo).
@@ -271,7 +271,7 @@ Estos pasos no los hemos probado.
 ### Sobre freevibe
 
 freevibe todavía está en desarrollo y le falta mucho trabajo. La idea es que programar con IA sea accesible para todo el mundo,
-así que cualquier feedback es bienvenido: en sus [incidencias](https://github.com/htsecurity/freevibe/issues) o en las de este proyecto.
+así que cualquier comentario o sugerencia es bienvenido: en sus [incidencias](https://github.com/htsecurity/freevibe/issues) o en las de este proyecto.
 
 > *English:* not a developer? Factory-reset the phone (no Google account), turn on USB debugging, plug it in, open
 > [freevibe](https://github.com/htsecurity/freevibe) (a free AI coding agent for the terminal, `npx freevibe`, no key needed)
